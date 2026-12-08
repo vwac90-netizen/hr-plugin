@@ -13,5 +13,6 @@
 ## 설치
 
 ```
-/plugin marketplace add <이 저장소 주소> 후 /plugin install hr-plugin@hr-team
+/plugin marketplace add vwac90-netizen/hr-plugin
+/plugin install hr-plugin@hr-team
 ```
