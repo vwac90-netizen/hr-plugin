@@ -116,6 +116,10 @@ def labels(X, asof, days, kind):
     return y
 
 
+# 근거 점수 기준 7개 — 결과 엑셀 '근거 값' 시트의 열 이름. make_dashboard 점수표(dash_data.RULES)와 이름이 같아야 한다.
+WHY_AXES = ('직급', '근속연수', '인상률', 'NPS', '최근 평가', '승진 보류', '야근 3개월')
+
+
 # ---------------- 지표 ----------------
 def features(X, asof):
     E = {str(r['employee_id']): dict(r) for r in X['v_employees_current']}
@@ -565,6 +569,9 @@ def main():
                          round(100 * B[k] / bmax) if B else '학습 데이터 없음', round(100 * Cp[k], 1) if Cp else '학습 데이터 없음',
                          ' · '.join(t for _, t in d) or '해당 기준 없음', ' / '.join(dict.fromkeys(ACTION.get(c, '정기 관찰') for c, _ in d)) or '정기 관찰',
                          ', '.join(n for n in ('인상률', 'NPS', '야근 3개월') if F[k][n] is None)])
+    # 근거 값 — 번호별 기준 7개의 값(점수 아님). make_dashboard가 점수표로 0~5점을 매겨 개인 · 팀 칠각형을 그린다.
+    # 사번 없이 번호로만 이어지므로 대응표를 열지 않아도 된다. 빈 칸 = 자료 없음(설문 미응답 NPS 등).
+    why_rows = [['번호'] + list(WHY_AXES)] + [[no[k]] + [round(F[k][n], 2) if F[k].get(n) is not None else '' for n in WHY_AXES] for k in ks]
 
     team = C.defaultdict(list)
     for k in keys: team[(E[k].get('division_name'), E[k].get('org_unit_name'))].append(k)
@@ -697,6 +704,7 @@ def main():
     base_name = f'퇴직위험_{a.asof}_{target}' + ('_기간비교' if period == '기간비교' else '')
     out_x = os.path.join(out, base_name + '.xlsx')
     write_xlsx(out_x, [('상태', state_rows, [26, 90]), ('직원', emp_rows, [8, 14, 14, 6, 12, 8, 10, 12, 13, 52, 44, 16]),
+                       ('근거 값', why_rows, [8] + [11] * len(WHY_AXES)),
                        ('조직', org_rows, [14, 14, 6, 5, 5, 5, 8, 16, 9, 10]), ('지표', ind_rows, [18, 9, 9, 14, 10, 14, 10]),
                        ('검증', val_rows, [26, 12, 18, 18, 10, 40]), ('기준', crit_rows, [20, 60, 14])] + extra)
     out_m = os.path.join(priv, f'대응표_{a.asof}.xlsx')

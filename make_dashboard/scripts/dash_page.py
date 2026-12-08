@@ -137,9 +137,10 @@ function cScore(a){const sel=G.filter(gOn),n=[...Array(8)].map((_,v)=>sel.reduce
   if(k)o+=`<path data-tip="점수 ${v} · ${k}명 · 가장 많은 등급 ${g}" d="M${x.toFixed(1)},${base} V${(base-h+4).toFixed(1)} q0,-4 4,-4 H${(x+bw-10).toFixed(1)} q4,0 4,4 V${base} Z" fill="${GC[g]}"/>`+T(x+(bw-6)/2,base-h-6,k,'middle','#1d232b',12,1);
   o+=T(x+(bw-6)/2,base+16,v,'middle')});o+=T(W/2,base+33,'해당한 기준 수(점수 A, 0~7)','middle','#5b6573',11);
  card('c-score','점수 분포',note,svg(W,H,'점수 A별 인원',o),L)}
+const HXS=D.meta.hxsrc==='결과'?'결과 엑셀의 근거 값으로 셈':'원본 인사 데이터로 셈',HXE='최신 hr-risk 결과(근거 값 시트)나 원본 인사 데이터(실행할 때 --source)를 넣으면 보입니다.';
 function hxAvg(on){const n0=D.hx.axes.length,s=Array(n0).fill(0);let n=0;D.hx.teams.forEach(r=>{if(on&&!inD(r))return;n+=r.n;r.s.forEach((v,i)=>s[i]+=v)});return{n,v:s.map(x=>n?x/n:0)}}
 function cAxes(){const t='기준별 근거 점수 평균 '+'<span class="chip g-line">검토용</span>';
- if(!D.hx)return card('c-axes',t,'점수표: md/평가 주요 근거 점수기준표.md (검토용).','<p class="empty">원본 인사 데이터를 함께 넣으면 보입니다(실행할 때 --source).</p>');
+ if(!D.hx)return card('c-axes',t,'점수표: md/평가 주요 근거 점수기준표.md (검토용).',`<p class="empty">${HXE}</p>`);
  const al=hxAvg(0),sc=hxAvg(1),on=!!(F.d||F.t),A=D.hx.axes,W=440,left=76,rh=26,pw=W-left-70,H=rh*A.length+24;let o='';
  for(let k=0;k<6;k++){const x=left+pw*k/5;o+=`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="0" y2="${H-20}" stroke="#eef0f3"/>`+T(x,H-6,k,'middle','#8a939e',10)}
  const x3=left+pw*3/5;o+=`<line x1="${x3.toFixed(1)}" x2="${x3.toFixed(1)}" y1="0" y2="${H-20}" stroke="#c5cbd3" stroke-dasharray="3 3"/>`;
@@ -147,7 +148,7 @@ function cAxes(){const t='기준별 근거 점수 평균 '+'<span class="chip g-
   o+=`<rect class="bar" x="${left}" y="${y+4}" width="${Math.max(xa-left,2).toFixed(1)}" height="10" rx="3" fill="#c5cbd3" data-tip="${esc(a)} 회사 전체 평균 ${f1(al.v[i])}점"/>`;
   if(on)o+=`<circle cx="${xs.toFixed(1)}" cy="${y+9}" r="5.5" fill="#1d232b" stroke="#fff" stroke-width="2" data-tip="${esc(a)} ${esc(scopeName())} 평균 ${f1(sc.v[i])}점"/>`;
   o+=T(left+pw+10,y+13,on?`${f1(sc.v[i])} / ${f1(al.v[i])}`:f1(al.v[i]),'start','#1d232b',11)});
- card('c-axes',t,`0~5점, 점선 3점 = 해당이 시작되는 점수. 원본 인사 데이터로 셈 · ${on?`오른쪽 = ${esc(scopeName())} / 회사 전체. `:''}등급 · 직급 필터는 적용되지 않습니다(원본을 직원 번호와 잇지 않음).`,svg(W,H,'기준별 근거 점수 평균',o),lg(on?[[scopeName(),'#1d232b'],['회사 전체','#c5cbd3']]:[['회사 전체','#c5cbd3']]))}
+ card('c-axes',t,`0~5점, 점선 3점 = 해당이 시작되는 점수. ${HXS} · ${on?`오른쪽 = ${esc(scopeName())} / 회사 전체. `:''}등급 · 직급 필터는 적용되지 않습니다(팀 단위 평균).`,svg(W,H,'기준별 근거 점수 평균',o),lg(on?[[scopeName(),'#1d232b'],['회사 전체','#c5cbd3']]:[['회사 전체','#c5cbd3']]))}
 function cDrv(a){const note=`상 ${a.c['상']}명의 주요 근거(사람당 최대 3개)에 몇 번 나왔는지. 사람 수가 아닌 합계입니다.`;
  if(!gOn('상'))return card('c-drv','상 등급의 주요 근거',note,'<p class="empty">등급 필터에 상이 없어 비어 있습니다.</p>');
  if(!a.c['상'])return card('c-drv','상 등급의 주요 근거',note,'<p class="empty">선택한 범위에 상 등급이 없습니다.</p>');if(few(a.c['상']))return card('c-drv','상 등급의 주요 근거',note,FEW);
@@ -210,8 +211,8 @@ document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.clos
  if(!x.n)return;$('hxm-h').textContent=lab+' 근거 점수';
  $('hxm-b').innerHTML=`<div class="hxw" style="grid-template-columns:1fr">${hept([[al.v,'회사 전체 평균',1],[x.v,lab+' 평균 ('+x.n+'명)',0]])}<table class="hxt"><tr><th>기준</th><th class="n">${esc(lab)}</th><th class="n">회사 전체</th></tr>`+
   A.map((a,i)=>`<tr><td>${esc(a)}</td><td class="n${x.v[i]>=3?' hi3':''}">${f1(x.v[i])}</td><td class="n">${f1(al.v[i])}</td></tr>`).join('')+
-  `<tr><td><b>합계(35)</b></td><td class="n"><b>${f1(x.v.reduce((p,q)=>p+q,0))}</b></td><td class="n">${f1(al.v.reduce((p,q)=>p+q,0))}</td></tr></table></div><p class="sub">원본 인사 데이터로 센 본부 · 팀 평균(검토용 점수표). 직원 한 명의 점수는 보여 주지 않습니다(대응표를 읽지 않음).</p>`;$('hxm').showModal()});
-function rHx(){if(!D.hx){$('hxw').innerHTML='<p class="empty">원본 인사 데이터를 함께 넣으면 기준 7개 × 0~5점 칠각형과 팀별 표가 보입니다. 실행할 때 <b>--source</b>로 원본 파일을 주세요.</p>';return}
+  `<tr><td><b>합계(35)</b></td><td class="n"><b>${f1(x.v.reduce((p,q)=>p+q,0))}</b></td><td class="n">${f1(al.v.reduce((p,q)=>p+q,0))}</td></tr></table></div><p class="sub">${HXS} 본부 · 팀 평균(검토용 점수표). ${HR?'직원별 7개 점수는 직원 표 번호 옆 돋보기에서 봅니다.':'직원 한 명의 점수는 이 파일에 없습니다.'}</p>`;$('hxm').showModal()});
+function rHx(){if(!D.hx){$('hxw').innerHTML=`<p class="empty">기준 7개 × 0~5점 칠각형과 팀별 표 — ${HXE}</p>`;return}
  const A=D.hx.axes,al=hxAvg(0),sc=hxAvg(1),on=!!(F.d||F.t);
  const rows=D.hx.teams.filter(r=>r.t&&inD(r)),cell=v=>`<td class="n${v>=3?' hi3':''}">${f1(v)}</td>`;
  $('hxw').innerHTML=`<div>${hept(on?[[al.v,'회사 전체',1],[sc.v,scopeName(),0]]:[[al.v,'회사 전체',1]])}</div>`+
@@ -221,11 +222,16 @@ function rHx(){if(!D.hx){$('hxw').innerHTML='<p class="empty">원본 인사 데�
 function whyH(w){return'<div class="why">'+w.map(([k,v,p])=>`<span${p!=null?` data-tip="근거 점수 ${p}점 (0~5, 3점부터 해당)"`:''}><small>${esc(k)}</small><b>${esc(v)}</b>${p!=null?`<i class="pt${p>=3?' p3':''}">${p}점</i>`:''}</span>`).join('')+'</div>'}
 const pz=u=>`<button class="mg" data-pz="${esc(u.id)}" aria-label="${esc(u.id)} 근거 점수 보기" title="${esc(u.id)} 근거 점수">${ICON('zoom')}</button>`;
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-pz]');if(!b)return;ev.preventDefault();const u=D.units.find(x=>x.id===b.dataset.pz);if(!u)return;
- const sc={};u.w.forEach(([k,v,p])=>{if(p!=null)sc[k]=[v,p]});const tm=D.hx?avgOf('t:'+u.d+'/'+u.t):null,al=D.hx?hxAvg(0):null,A=D.meta.axes,got=Object.values(sc);
+ const A=D.meta.axes,sc={};if(u.x)A.forEach((a,i)=>sc[a]=u.x[i]);else u.w.forEach(([k,v,p])=>{if(p!=null)sc[k]=[v,p]});
+ const tm=D.hx?avgOf('t:'+u.d+'/'+u.t):null,al=D.hx?hxAvg(0):null,got=Object.values(sc),tot=got.reduce((p,q)=>p+q[1],0),full=!!(u.x&&D.hx);
  $('hxm-h').textContent=u.id+' 근거 점수';
- $('hxm-b').innerHTML=`<p><span class="chip g-${{상:'hi',중:'mid',하:'lo'}[u.g]}">${u.g}</span> ${esc(u.t)} · ${esc(u.lv)} · 점수 A ${u.a}</p><table class="hxt"><tr><th>기준</th><th>주요 근거 값</th><th class="n">이 직원</th>${D.hx?'<th class="n">팀 평균</th><th class="n">회사 평균</th>':''}</tr>`+
+ $('hxm-b').innerHTML=`<p><span class="chip g-${{상:'hi',중:'mid',하:'lo'}[u.g]}">${u.g}</span> ${esc(u.t)} · ${esc(u.lv)} · 점수 A ${u.a}</p>`+
+  `<div class="hxw" style="grid-template-columns:1fr">${full?'<div>'+hept([[tm.v,u.t+' 평균 ('+tm.n+'명)',1],[u.x.map(x=>x[1]),u.id,0]])+'</div>':''}<table class="hxt"><tr><th>기준</th><th>${u.x?'값':'주요 근거 값'}</th><th class="n">이 직원</th>${D.hx?'<th class="n">팀 평균</th><th class="n">회사 평균</th>':''}</tr>`+
   A.map((a,i)=>{const x=sc[a];return`<tr><td>${esc(a)}</td><td>${x?esc(x[0]):'<span class="chip g-na">없음</span>'}</td><td class="n${x&&x[1]>=3?' hi3':''}">${x?x[1]+'점':'–'}</td>${D.hx?`<td class="n">${f1(tm.v[i])}</td><td class="n">${f1(al.v[i])}</td>`:''}</tr>`}).join('')+
-  `</table><p class="sub">주요 근거(최대 3개)에 나온 기준만 점수가 있고, 나머지는 '없음'으로 둡니다. 점수표: md/평가 주요 근거 점수기준표.md (검토용) — 0~5점, 3점 = A 방식에서 해당이 시작되는 구간. ${got.length?'이 직원 주요 근거 점수 합 '+got.reduce((p,q)=>p+q[1],0)+'점('+got.length+'개).':''} 나머지 기준은 결과 파일에 값이 없어 비워 둡니다.</p>`;$('hxm').showModal()});
+  (u.x?`<tr><td><b>합계(35)</b></td><td></td><td class="n"><b>${tot}</b></td>${D.hx?`<td class="n">${f1(tm.v.reduce((p,q)=>p+q,0))}</td><td class="n">${f1(al.v.reduce((p,q)=>p+q,0))}</td>`:''}</tr>`:'')+
+  `</table></div><p class="sub">점수표: md/평가 주요 근거 점수기준표.md (검토용) — 0~5점, 3점 = A 방식에서 해당이 시작되는 구간. `+
+  (u.x?'결과 엑셀의 근거 값(기준 7개)으로 셈. 설문 미응답(NPS 빈칸)은 0점, 평가 없음은 2점입니다. 근거 점수는 면담 때 볼 참고이고 등급(점수 A)과 따로입니다.'
+      :`주요 근거(최대 3개)에 나온 기준만 점수가 있고, 나머지는 '없음'으로 둡니다. ${got.length?'이 직원 주요 근거 점수 합 '+tot+'점('+got.length+'개).':''} 7개 모두 보려면 최신 hr-risk로 결과를 다시 만드세요(근거 값 시트).`)+`</p>`;$('hxm').showModal()});
 function rEmp(){if(!HR)return;const q=($('q').value||'').trim(),rows=D.units.filter(u=>inS(u)&&gOn(u.g)&&(!q||(u.d+' '+u.t+' '+u.w.map(x=>x.join(' ')).join(' ')).includes(q)));$('shown').textContent=rows.length;
  const g2=g=>`<span class="chip g-${{상:'hi',중:'mid',하:'lo'}[g]}">${g}</span>`;
  $('empt').innerHTML='<tr><th>번호</th><th>팀</th><th>직급</th><th>등급</th><th class="n">점수 A</th><th class="n">점수 C</th><th>주요 근거</th><th>조치 방향</th><th>메모</th></tr>'+rows.map(u=>

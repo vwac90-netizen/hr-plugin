@@ -57,6 +57,15 @@ _VAL = {
     '직급': (r'L(\d+)$', float), '근속연수': (r'([\d.]+)년$', float), '인상률': (r'(-?[\d.]+)%$', float), 'NPS': (r'([\d.]+)$', float),
     '최근 평가': (r'([SABCD])$', lambda g: {'S': 5, 'A': 4, 'B': 3, 'C': 2, 'D': 1}[g]), '승진 보류': (r'(\d+)회$', float), '야근 3개월': (r'([\d.]+)시간$', float),
 }
+def _fmt(k, x):
+    """근거 값 → 화면 글자(주요 근거와 같은 모양). 빈 칸은 '자료 없음'."""
+    if x is None: return '자료 없음'
+    n = lambda v: f'{v:.1f}'.rstrip('0').rstrip('.')
+    return {'직급': lambda: f'L{x:.0f}', '근속연수': lambda: f'{x:.1f}년', '인상률': lambda: n(x) + '%',
+            '최근 평가': lambda: {5: 'S', 4: 'A', 3: 'B', 2: 'C', 1: 'D'}.get(int(round(x)), n(x)),
+            '승진 보류': lambda: f'{x:.0f}회', '야근 3개월': lambda: f'{x:.1f}시간'}.get(k, lambda: n(x))()
+
+
 def why_score(k, v):
     if k not in _VAL or not v: return None
     m = re.match(_VAL[k][0], str(v).strip())
@@ -93,11 +102,18 @@ def load_result(path, asof=None):
         L = open(f, encoding='utf-8').read().splitlines()
         m = re.match(r'# 조치 방향 — (\S+) (\S+) ', L[0]) if L else None
         if m: acts[(m.group(1), m.group(2))] = next((l[2:] for l in L if l.startswith('- ')), '')
+    # 근거 값(번호별 기준 7개 값) — 최신 hr-risk 결과에만 있다. 없으면 None → 개인은 주요 근거 값만, 팀 평균은 원본이 있어야 나옴
+    vals = None
+    if X.get('근거 값'):
+        vh, vr = X['근거 값'][0], X['근거 값'][1:]
+        if all(a in vh for a in RULES):
+            num = lambda v: None if v is None or str(v).strip() == '' else float(v)
+            vals = {str(r[0]): [num((list(r) + [None] * len(vh))[vh.index(a)]) for a in RULES] for r in vr if r and r[0]}
     sw = os.path.join(d, base + '_전환제안.json')
     report = base + '_보고서.md'
     return {
         'dir': d, 'base': base, 'file': os.path.basename(path), 'asof': asof, 'target': target, 'st': st,
-        'emp': emp, 'org': org, 'gcol': gcol, 'acol': acol, 'ccol': ccol, 'cmp': cmp_rows, 'acts': acts,
+        'emp': emp, 'org': org, 'gcol': gcol, 'acol': acol, 'ccol': ccol, 'cmp': cmp_rows, 'acts': acts, 'vals': vals,
         'switch': json.load(open(sw, encoding='utf-8')) if os.path.exists(sw) else None,
         'report': report if os.path.exists(os.path.join(d, report)) else None,
     }
@@ -145,6 +161,8 @@ def build(R, hr, origin=None):
         for u in units:
             u['dk'] = [x[0] for x in u['w']]
             for x in u['w']: x.append(why_score(x[0], x[1]))
+            v = (R['vals'] or {}).get(str(u['id']))  # 기준 7개 [값 글자, 점수] — HR용에만 넣는다
+            if v: u['x'] = [[_fmt(k, x), RULES[k](x)] for k, x in zip(RULES, v)]
     else:
         grp = {}
         for r in R['emp']:
@@ -155,13 +173,23 @@ def build(R, hr, origin=None):
                 for nm, _ in _why(r['주요 근거']): u['dr'][nm] = u['dr'].get(nm, 0) + 1
         units = list(grp.values())
     hx = None
-    if origin:
+    teams_src = origin['teams'] if origin else None
+    if not origin and R['vals']:  # 원본이 없으면 결과 엑셀의 근거 값으로 팀 합계를 만든다(원본으로 센 것과 같은 값)
+        acc = {}
+        for r in R['emp']:
+            v = R['vals'].get(str(r['번호']))
+            if not v: continue
+            t = acc.setdefault((r['본부'], r['팀']), {'d': r['본부'], 't': r['팀'], 'n': 0, 's': [0] * len(RULES)})
+            t['n'] += 1; t['s'] = [p + RULES[k](x) for p, k, x in zip(t['s'], RULES, v)]
+        teams_src = list(acc.values())
+    meta['hxsrc'] = '원본' if origin else ('결과' if teams_src else None)
+    if teams_src:
         tm = {}
-        for t in origin['teams']:
+        for t in teams_src:
             k = (t['d'], t['t']); key = (k[0], None) if (not hr and k in small) else k
-            x = tm.setdefault(key, {'d': key[0], 't': key[1], 'n': 0, 's': [0] * len(origin['axes'])})
+            x = tm.setdefault(key, {'d': key[0], 't': key[1], 'n': 0, 's': [0] * len(RULES)})
             x['n'] += t['n']; x['s'] = [p + q for p, q in zip(x['s'], t['s'])]
-        hx = {'axes': origin['axes'], 'teams': list(tm.values())}
+        hx = {'axes': list(RULES), 'teams': list(tm.values())}
     data = {'meta': meta, 'ref': _ref(st), 'org': org, 'units': units, 'hx': hx}
     if hr:
         data['cmp'] = R['cmp']; data['switch'] = R['switch']
