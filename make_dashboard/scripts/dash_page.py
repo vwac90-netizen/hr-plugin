@@ -74,6 +74,10 @@ main{padding:20px 28px 60px;max-width:1120px;min-width:0}section{background:var(
 .lg{display:inline-flex;gap:10px;font-size:12px;color:var(--sub);flex-wrap:wrap}.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .empty{padding:18px 4px;color:var(--sub);font-size:13px}[data-tip]:hover{opacity:.8}#tip{position:fixed;pointer-events:none;background:#1d232b;color:#fff;font-size:12px;padding:4px 8px;border-radius:4px;z-index:60;display:none;white-space:nowrap}
 .hxw{display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:start}.hxw svg{width:100%;height:auto}.hxt td.hi3{font-weight:700}.hxt th,#empt th{white-space:nowrap}#hxm-b svg{max-width:340px;display:block;margin:0 auto}
+.hxp .segs{margin-bottom:8px}.hxp .hxq{width:100%;height:32px;border:1px solid var(--line);border-radius:4px;padding:0 10px;background:#fff}.hxbar{display:flex;justify-content:space-between;align-items:center;margin:8px 0 6px}
+.hx-list{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:4px}.hx-it{display:flex;align-items:center;gap:6px;width:100%;padding:7px 10px;border:0;border-bottom:1px solid var(--line);background:#fff;text-align:left;font-size:13px}
+.hx-it:last-child{border-bottom:0}.hx-it .sw{background:var(--c);outline:1px solid var(--line)}.hx-it .sub{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hx-it .t{font-variant-numeric:tabular-nums;color:var(--sub)}.hx-it[aria-pressed=true]{background:#f3f5f7;font-weight:600}
+#hx-ch svg{max-width:440px;display:block;margin:0 auto}#hx-ch .tbl{margin-top:10px}
 .set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.set .card{border:1px solid var(--line);border-radius:4px;padding:12px 14px;background:#fff}.set .wide{grid-column:1/-1}
 .set h3{font-size:14px;display:flex;align-items:center;gap:8px}.set .ln{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:10px}.set .lab{width:110px;color:var(--sub);font-size:12px}
 .opt{display:inline-flex}.opt button{height:30px;padding:0 12px;border:1px solid var(--line);background:#fff;margin-right:-1px;white-space:nowrap}.opt button:first-child{border-radius:4px 0 0 4px}.opt button:last-child{border-radius:0 4px 4px 0;margin-right:0}
@@ -202,8 +206,8 @@ function rOrg(){const rows=D.org.filter(inD);$('orgn').textContent=rows.length+'
 function hept(sets){const A=D.hx.axes,P=(i,v)=>{const a=-Math.PI/2+2*Math.PI*i/A.length;return[(92*v/5*Math.cos(a)),(92*v/5*Math.sin(a))]},pg=v=>v.map((x,i)=>P(i,x).map(n=>n.toFixed(1)).join(',')).join(' ');
  let o='';[5,3].forEach(l=>o+=`<polygon points="${pg(Array(A.length).fill(l))}" fill="none" stroke="${l===3?'#9aa3ad':'#dde1e6'}"${l===3?' stroke-dasharray="3 3"':''}/>`);
  A.forEach((a,i)=>{const[x,y]=P(i,5),[lx,ly]=P(i,6.1);o+=`<line x1="0" y1="0" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#eef0f3"/>`+T(lx,ly+4,a,Math.abs(lx)<8?'middle':lx>0?'start':'end','#1d232b',11)});
- sets.forEach(([v,lab,fill])=>o+=fill?`<polygon points="${pg(v)}" fill="#8a939e" fill-opacity=".25" stroke="#5b6573" data-tip="${esc(lab)}"/>`:`<polygon points="${pg(v)}" fill="none" stroke="#1d232b" stroke-width="2.5" data-tip="${esc(lab)}"/>`);
- return `<svg viewBox="-178 -118 356 236" role="img" aria-label="근거 점수 칠각형">${o}</svg>`+lg(sets.map(([,l,f])=>[l,f?'#8a939e':'#1d232b']))}
+ sets.forEach(([v,lab,fill,c])=>o+=fill?`<polygon points="${pg(v)}" fill="#8a939e" fill-opacity=".25" stroke="#5b6573" data-tip="${esc(lab)}"/>`:`<polygon points="${pg(v)}" fill="none" stroke="${c||'#1d232b'}" stroke-width="2.5" data-tip="${esc(lab)}"/>`);
+ return `<svg viewBox="-178 -118 356 236" role="img" aria-label="근거 점수 칠각형">${o}</svg>`+lg(sets.map(([,l,f,c])=>[l,f?'#8a939e':(c||'#1d232b')]))}
 function avgOf(k){const n0=D.hx.axes.length,s=Array(n0).fill(0);let n=0;const[kind,rest]=[k.slice(0,1),k.slice(2)];
  D.hx.teams.forEach(r=>{if(kind==='d'?r.d!==rest:(r.d+'/'+r.t)!==rest)return;n+=r.n;r.s.forEach((v,i)=>s[i]+=v)});return{n,v:s.map(x=>n?x/n:0)}}
 const zb=(k,lab)=>D.hx?`<button class="mg" data-hxm="${esc(k)}" aria-label="${esc(lab)} 근거 점수 보기" title="${esc(lab)} 근거 점수">${ICON('zoom')}</button>`:'';
@@ -213,12 +217,34 @@ document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.clos
   A.map((a,i)=>`<tr><td>${esc(a)}</td><td class="n${x.v[i]>=3?' hi3':''}">${f1(x.v[i])}</td><td class="n">${f1(al.v[i])}</td></tr>`).join('')+
   `<tr><td><b>합계(35)</b></td><td class="n"><b>${f1(x.v.reduce((p,q)=>p+q,0))}</b></td><td class="n">${f1(al.v.reduce((p,q)=>p+q,0))}</td></tr></table></div><p class="sub">${HXS} 본부 · 팀 평균(검토용 점수표). ${HR?'직원별 7개 점수는 직원 표 번호 옆 돋보기에서 봅니다.':'직원 한 명의 점수는 이 파일에 없습니다.'}</p>`;$('hxm').showModal()});
 function rHx(){if(!D.hx){$('hxw').innerHTML=`<p class="empty">기준 7개 × 0~5점 칠각형과 팀별 표 — ${HXE}</p>`;return}
- const A=D.hx.axes,al=hxAvg(0),sc=hxAvg(1),on=!!(F.d||F.t);
+ const A=D.hx.axes,al=hxAvg(0);
  const rows=D.hx.teams.filter(r=>r.t&&inD(r)),cell=v=>`<td class="n${v>=3?' hi3':''}">${f1(v)}</td>`;
- $('hxw').innerHTML=`<div>${hept(on?[[al.v,'회사 전체',1],[sc.v,scopeName(),0]]:[[al.v,'회사 전체',1]])}</div>`+
-  `<div class="tbl hxt" style="display:block"><table><tr><th>본부</th><th>팀</th><th class="n">인원</th>${A.map(a=>`<th class="n">${esc(a)}</th>`).join('')}<th class="n">합계(35)</th></tr>`+
+ if(!HX.modes.includes(HX.mode))HX.mode=HX.modes[0];
+ $('hxw').innerHTML=`<div class="hxp"><div class="segs" role="group" aria-label="비교 단위">${HX.modes.map(m=>`<button class="seg" data-hxmode="${m}" aria-pressed="${m===HX.mode}">${HXN[m]}</button>`).join('')}</div>`+
+  `<input class="hxq" id="hx-q" placeholder="${HR?'번호 · ':''}팀 · 본부 찾기" aria-label="비교할 대상 찾기" value="${esc(HX.q)}">`+
+  `<div class="hxbar"><span class="sub" id="hx-n"></span><button class="btn" id="hx-clr">모두 빼기</button></div><div class="hx-list" id="hx-list"></div></div><div id="hx-ch"></div>`+
+  `<div class="tbl hxt" style="display:block;grid-column:1/-1"><table><tr><th>본부</th><th>팀</th><th class="n">인원</th>${A.map(a=>`<th class="n">${esc(a)}</th>`).join('')}<th class="n">합계(35)</th></tr>`+
   rows.map(r=>{const v=r.s.map(x=>x/r.n);return`<tr><td class="nw">${esc(r.d)}${zb('d:'+r.d,r.d)}</td><td class="nw">${esc(r.t)}${zb('t:'+r.d+'/'+r.t,r.t)}</td><td class="n">${r.n}</td>${v.map(cell).join('')}<td class="n"><b>${f1(v.reduce((p,q)=>p+q,0))}</b></td></tr>`}).join('')+
-  `<tr><td colspan="2"><b>회사 전체</b></td><td class="n">${al.n}</td>${al.v.map(cell).join('')}<td class="n"><b>${f1(al.v.reduce((p,q)=>p+q,0))}</b></td></tr></table></div>`}
+  `<tr><td colspan="2"><b>회사 전체</b></td><td class="n">${al.n}</td>${al.v.map(cell).join('')}<td class="n"><b>${f1(al.v.reduce((p,q)=>p+q,0))}</b></td></tr></table></div>`;
+ document.querySelectorAll('[data-hxmode]').forEach(b=>b.onclick=()=>{HX.mode=b.dataset.hxmode;document.querySelectorAll('[data-hxmode]').forEach(x=>x.setAttribute('aria-pressed',x===b));hxList()});
+ $('hx-q').oninput=ev=>{HX.q=ev.target.value;hxList()};$('hx-clr').onclick=()=>{HX.sel=[];hxList();hxDraw()};hxList();hxDraw()}
+// 근거 점수 비교 — 시안 A: 개인(HR용) · 팀 평균 · 본부 평균 중 최대 6개를 겹쳐 본다. 점수는 그대로, 공통 필터는 목록만 거른다.
+const HXC=['#b83227','#1f5fa8','#c7790a','#2e7d32','#7b3fa0','#0f766e'],HXN={p:'개인',t:'팀 평균',d:'본부 평균'};
+const HX={modes:(HR&&D.units.some(u=>u.x)?['p']:[]).concat(['t','d']),mode:'t',q:'',sel:[]};
+function hxItems(m,all){const okD=all?()=>true:inD;
+ if(m==='p')return D.units.filter(u=>u.x&&(all||inS(u)&&gOn(u.g))).map(u=>({id:'p:'+u.id,label:u.id,sub:u.t+' · '+u.lv,g:u.g,v:u.x.map(x=>x[1])}));
+ if(m==='t')return D.hx.teams.filter(r=>r.t&&okD(r)).map(r=>({id:'t:'+r.d+'/'+r.t,label:r.t,sub:r.d+' · '+r.n+'명',v:r.s.map(x=>x/r.n)}));
+ return[...new Set(D.hx.teams.filter(okD).map(r=>r.d))].map(d=>{const x=avgOf('d:'+d);return{id:'d:'+d,label:d,sub:x.n+'명',v:x.v}})}
+function hxFind(id){return hxItems(id[0],1).find(x=>x.id===id)}
+function hxList(){const q=HX.q.trim(),it=hxItems(HX.mode).filter(x=>!q||(x.label+' '+x.sub).includes(q));
+ $('hx-list').innerHTML=it.length?it.map(x=>{const j=HX.sel.indexOf(x.id);return`<button class="hx-it" data-hxid="${esc(x.id)}" aria-pressed="${j>=0}" style="--c:${j>=0?HXC[j]:'transparent'}"><i class="sw"></i>${x.g?`<span class="chip g-${{상:'hi',중:'mid',하:'lo'}[x.g]}">${x.g}</span>`:''}<b>${esc(x.label)}</b><span class="sub">${esc(x.sub)}</span><span class="t">${f1(x.v.reduce((p,q)=>p+q,0))}</span></button>`}).join(''):'<p class="empty">선택한 범위 · 찾는 말에 맞는 대상이 없습니다.</p>';
+ $('hx-n').textContent=`${it.length}개 · 고른 것 ${HX.sel.length}/6`;
+ document.querySelectorAll('.hx-it').forEach(b=>b.onclick=()=>{const id=b.dataset.hxid,j=HX.sel.indexOf(id);if(j>=0)HX.sel.splice(j,1);else if(HX.sel.length<6)HX.sel.push(id);else{$('hx-n').textContent='최대 6개까지 겹쳐 봅니다 — 하나를 빼고 고르세요.';return}hxList();hxDraw()})}
+function hxDraw(){const A=D.hx.axes,al=hxAvg(0),L=HX.sel.map((id,j)=>{const x=hxFind(id);return x&&{...x,c:HXC[j]}}).filter(Boolean);
+ const sets=[[al.v,'회사 전체 평균',1],...L.map(x=>[x.v,x.label+(x.id[0]==='p'?'':' 평균'),0,x.c])];
+ $('hx-ch').innerHTML=hept(sets)+(L.length?`<div class="tbl hxt" style="display:block"><table><tr><th>대상</th>${A.map(a=>`<th class="n">${esc(a)}</th>`).join('')}<th class="n">합계(35)</th></tr>`+
+  [...L,{label:'회사 전체 평균',v:al.v,c:'#8a939e',id:'all'}].map(x=>`<tr><td class="nw"><i class="sw" style="background:${x.c}"></i> ${esc(x.label)}${x.id[0]==='t'||x.id[0]==='d'?' 평균':''}</td>${x.v.map(v=>`<td class="n${v>=3?' hi3':''}">${f1(v)}</td>`).join('')}<td class="n"><b>${f1(x.v.reduce((p,q)=>p+q,0))}</b></td></tr>`).join('')+'</table></div>'
+  :'<p class="sub">왼쪽 목록에서 고르면 회사 전체 평균 위에 겹쳐 그립니다(최대 6개). 점선 = 3점(A 방식에서 해당이 시작되는 구간).</p>')}
 function whyH(w){return'<div class="why">'+w.map(([k,v,p])=>`<span${p!=null?` data-tip="근거 점수 ${p}점 (0~5, 3점부터 해당)"`:''}><small>${esc(k)}</small><b>${esc(v)}</b>${p!=null?`<i class="pt${p>=3?' p3':''}">${p}점</i>`:''}</span>`).join('')+'</div>'}
 const pz=u=>`<button class="mg" data-pz="${esc(u.id)}" aria-label="${esc(u.id)} 근거 점수 보기" title="${esc(u.id)} 근거 점수">${ICON('zoom')}</button>`;
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-pz]');if(!b)return;ev.preventDefault();const u=D.units.find(x=>x.id===b.dataset.pz);if(!u)return;
@@ -331,7 +357,7 @@ def render(d):
     m, hr = d['meta'], d['meta']['hr']
     kind = 'HR 담당자 전용' if hr else '공유용 · 부서 요약'
     st = f'<span class="st {"ok" if m["ok"] else "warn"}">{ic("status" if m["ok"] else "warn", 14)}{"검증 통과" if m["ok"] else "검증 미통과"}</span>' + (f' <span class="sub">{e(m["fail"])}</span>' if m['fail'] else '')
-    tabs = [('s-dash', 'grid', '대시보드'), ('s-kpi', 'people', '인원'), ('s-div', 'chart', '본부'), ('s-org', 'org', '조직'), ('s-why', 'hepta', '근거 점수')] + ([('s-emp', 'list', '직원')] if hr else [])
+    tabs = [('s-dash', 'grid', '대시보드'), ('s-kpi', 'people', '인원'), ('s-div', 'chart', '본부'), ('s-org', 'org', '조직'), ('s-why', 'hepta', '평가점수 그래프')] + ([('s-emp', 'list', '직원')] if hr else [])
     nav = ''.join(f'<button class="nav" data-go="{i}">{ic(n)}{t}</button>' for i, n, t in tabs)
     acts = ''
     if hr:
@@ -355,7 +381,7 @@ def render(d):
             + sec('s-kpi', '등급 인원', '고른 범위의 상 · 중 · 하', '<div class="kpi" id="kpi"></div>')
             + sec('s-div', '본부별 등급 인원', f'{chip("상")} {chip("중")} {chip("하")}', '<div id="divbars"></div>')
             + sec('s-org', '조직', '<span id="orgn"></span>' + (f' · {m["small"]}명 미만 팀은 인원 가림' if not hr else ''), '<div class="tbl"><table id="orgt"></table></div><div class="ocards" id="orgc"></div>')
-            + sec('s-why', '근거 점수', '기준 7개 × 0~5점(합 35점) · 본부 · 팀 평균 ' + chip('검토용', 'line'), '<div class="hxw" id="hxw"></div>'))
+            + sec('s-why', '평가점수 그래프', '기준 7개 × 0~5점(합 35점) · 골라서 겹쳐 보기 최대 6개 ' + chip('검토용', 'line'), '<div class="hxw" id="hxw"></div>'))
     if hr:
         body += sec('s-emp', '직원', 'HR 담당자 전용 · 공유 금지 · <b id="shown" class="num"></b>명 표시',
                     f'<div class="tools"><label class="search">{ic("search", 16)}<input id="q" placeholder="팀 · 근거 찾기" aria-label="팀 또는 근거로 찾기"></label></div>'
