@@ -9,6 +9,7 @@ import calendar, datetime as dt, glob, json, os, re
 from xlsx_read import sheets, table
 
 GRADES = '상중하'
+_grade = lambda v: v in ('상', '중', '하')  # 빈칸 · 다른 값은 미분류('' in '상중하'가 True라 문자열 비교를 쓰지 않음)
 SMALL = 5  # 이보다 작은 팀은 공유용에서 가림
 
 # 근거 점수표 — md/평가 주요 근거 점수기준표.md (2026-12-07, 검토용)
@@ -156,7 +157,7 @@ def build(R, hr, origin=None):
         org.append({'d': o['본부'], 't': o['팀'], 'n': size[k], 'og': str(o.get('조직 등급', '')), 'act': R['acts'].get(k, ''), 'small': hide,
                     'c': None if hide else {x: int(o[x] or 0) for x in GRADES}})
     if hr:
-        units = [{'id': r['번호'], 'd': r['본부'], 't': r['팀'], 'lv': str(r['직급']), 'st': str(r['상태']), 'g': r[g],
+        units = [{'id': r['번호'], 'd': r['본부'], 't': r['팀'], 'lv': str(r['직급']), 'st': str(r['상태']), 'g': r[g] if _grade(r[g]) else '',
                   'a': int(r[a]) if str(r[a]).strip() != '' else 0, 'c': r[c], 'w': _why(r['주요 근거']), 'act': r['조치 방향']} for r in R['emp']]
         for u in units:
             u['dk'] = [x[0] for x in u['w']]
@@ -167,8 +168,10 @@ def build(R, hr, origin=None):
         grp = {}
         for r in R['emp']:
             k = (r['본부'], r['팀']); key = (k[0], None) if k in small else k
-            u = grp.setdefault(key, {'d': key[0], 't': key[1], 'n': 0, 'c': {x: 0 for x in GRADES}, 'h': {x: [0] * 8 for x in GRADES}, 'dr': {}})
-            u['n'] += 1; u['c'][r[g]] += 1; u['h'][r[g]][min(max(int(r[a] or 0), 0), 7)] += 1
+            u = grp.setdefault(key, {'d': key[0], 't': key[1], 'n': 0, 'u': 0, 'c': {x: 0 for x in GRADES}, 'h': {x: [0] * 8 for x in GRADES}, 'dr': {}})
+            u['n'] += 1  # 빈 등급도 전체 인원에 넣고 미분류('u')로 센다 — 상 · 중 · 하 칸과 그림에는 넣지 않는다
+            if _grade(r[g]): u['c'][r[g]] += 1; u['h'][r[g]][min(max(int(r[a] or 0), 0), 7)] += 1
+            else: u['u'] += 1
             if r[g] == '상':
                 for nm, _ in _why(r['주요 근거']): u['dr'][nm] = u['dr'].get(nm, 0) + 1
         units = list(grp.values())

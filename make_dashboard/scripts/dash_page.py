@@ -115,11 +115,11 @@ function readF(){const f={d:'',t:'',g:SET.grade||'상중하',l:''};const m=locat
 let F=readF();
 function writeF(){const p=[];if(F.d)p.push('d:'+F.d);if(F.t)p.push('t:'+F.t);if(F.g!=='상중하')p.push('g:'+F.g);if(F.l)p.push('l:'+F.l);
  history.replaceState(null,'',p.length?'#f='+encodeURIComponent(p.join(';')):location.pathname+location.search)}
-const inD=x=>(!F.d||x.d===F.d)&&(!F.t||x.t===F.t);const inS=u=>inD(u)&&(!HR||!F.l||u.lv===F.l);const gOn=g=>F.g.includes(g);
-function agg(){const a={n:0,c:{상:0,중:0,하:0},h:{상:Array(8).fill(0),중:Array(8).fill(0),하:Array(8).fill(0)},dr:{}};
- D.units.forEach(u=>{if(!inS(u))return;if(HR){a.n++;a.c[u.g]++;a.h[u.g][Math.min(Math.max(u.a,0),7)]++;if(u.g==='상')u.dk.forEach(k=>a.dr[k]=(a.dr[k]||0)+1)}
-  else{a.n+=u.n;G.forEach(g=>{a.c[g]+=u.c[g];u.h[g].forEach((v,i)=>a.h[g][i]+=v)});for(const k in u.dr)a.dr[k]=(a.dr[k]||0)+u.dr[k]}});
- a.sel=G.filter(gOn).reduce((s,g)=>s+a.c[g],0);return a}
+const inD=x=>(!F.d||x.d===F.d)&&(!F.t||x.t===F.t);const inS=u=>inD(u)&&(!HR||!F.l||u.lv===F.l);const gOn=g=>g?F.g.includes(g):F.g==='상중하';
+function agg(){const a={n:0,u:0,c:{상:0,중:0,하:0},h:{상:Array(8).fill(0),중:Array(8).fill(0),하:Array(8).fill(0)},dr:{}};
+ D.units.forEach(u=>{if(!inS(u))return;if(HR){a.n++;if(!G.includes(u.g)){a.u++;return}a.c[u.g]++;a.h[u.g][Math.min(Math.max(u.a,0),7)]++;if(u.g==='상')u.dk.forEach(k=>a.dr[k]=(a.dr[k]||0)+1)}
+  else{a.n+=u.n;a.u+=u.u||0;G.forEach(g=>{a.c[g]+=u.c[g];u.h[g].forEach((v,i)=>a.h[g][i]+=v)});for(const k in u.dr)a.dr[k]=(a.dr[k]||0)+u.dr[k]}});
+ a.sel=G.filter(gOn).reduce((s,g)=>s+a.c[g],0)+(gOn('')?a.u:0);return a}
 const few=n=>!HR&&n>0&&n<SMALL;const FEW=`<p class="empty">선택한 범위가 ${SMALL}명 미만이라 가렸습니다(공유용 규칙).</p>`;
 // ---- 그림 도구 ----
 const T=(x,y,t,a='start',c='#5b6573',s=12,b=0)=>`<text x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" text-anchor="${a}" font-size="${s}" fill="${c}" stroke="#fff" stroke-width="3" paint-order="stroke"${b?' font-weight="700"':''}>${esc(t)}</text>`;
@@ -161,7 +161,7 @@ function cDrv(a){const note=`상 ${a.c['상']}명의 주요 근거(사람당 최
  card('c-drv','상 등급의 주요 근거',note,svg(W,H,'상 등급 주요 근거 빈도',o))}
 function totalRate(){let n=0,h=0;D.units.forEach(u=>{if(HR){n++;h+=u.g==='상'}else{n+=u.n;h+=u.c['상']}});return n?h/n:0}
 function byKey(key){const m={};D.units.forEach(u=>{if(!inS(u))return;const k=key(u);if(k==null)return;const x=m[k]||(m[k]={n:0,h:0,c:{상:0,중:0,하:0}});
- if(HR){x.n++;x.h+=u.g==='상';x.c[u.g]++}else{x.n+=u.n;x.h+=u.c['상'];G.forEach(g=>x.c[g]+=u.c[g])}});return m}
+ if(HR){x.n++;x.h+=u.g==='상';if(G.includes(u.g))x.c[u.g]++}else{x.n+=u.n;x.h+=u.c['상'];G.forEach(g=>x.c[g]+=u.c[g])}});return m}
 function cDiv(){const tot=totalRate(),m=byKey(u=>u.d),rows=Object.entries(m).map(([d,x])=>[d,x.h/x.n,x.n,x.h]).sort((p,q)=>q[1]-p[1]);
  const note=`점선 = 회사 전체 ${pct(tot)}. 인원이 다르니 수보다 비율로 비교합니다. 등급 필터는 적용되지 않습니다.`;
  if(!rows.length)return card('c-div','본부별 상 비율',note,'<p class="empty">선택한 범위에 사람이 없습니다.</p>');
@@ -187,8 +187,10 @@ function cTrend(){const t=D.trend||[],note='회사 전체 상 · 중 · 하 인�
 // ---- 인원 · 본부 · 조직 · 근거 점수 · 직원 ----
 let first=true;
 function count(el,t){if(!first||RM()){el.textContent=t;return}let s=null;const f=ts=>{s=s||ts;const p=Math.min((ts-s)/500,1);el.textContent=Math.round(t*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
-function rKpi(a){const box=$('kpi');box.innerHTML=`<div><span class="sub">${esc(scopeName())}</span><b class="num"></b></div>`+G.map((g,i)=>`<div class="k-${['hi','mid','lo'][i]}${gOn(g)?'':' off'}"><span class="sub"><span class="chip g-${['hi','mid','lo'][i]}">${g}</span> ${a.n?pct(a.c[g]/a.n):'–'}</span><b class="num"></b></div>`).join('');
- const bs=box.querySelectorAll('b');count(bs[0],a.n);G.forEach((g,i)=>count(bs[i+1],a.c[g]))}
+function rKpi(a){const box=$('kpi');box.innerHTML=`<div><span class="sub">${esc(scopeName())}</span><b class="num"></b></div>`+G.map((g,i)=>`<div class="k-${['hi','mid','lo'][i]}${gOn(g)?'':' off'}"><span class="sub"><span class="chip g-${['hi','mid','lo'][i]}">${g}</span> ${a.n?pct(a.c[g]/a.n):'–'}</span><b class="num"></b></div>`).join('')
+  +(a.u?`<div class="k-na${gOn('')?'':' off'}"><span class="sub"><span class="chip g-na">미분류</span> ${pct(a.u/a.n)} · 등급 빈칸</span><b class="num"></b></div>`:'');
+ box.style.gridTemplateColumns=a.u&&innerWidth>720?'repeat(5,1fr)':'';
+ const bs=box.querySelectorAll('b');count(bs[0],a.n);G.forEach((g,i)=>count(bs[i+1],a.c[g]));if(a.u)count(bs[4],a.u)}
 function rDiv(){const m=byKey(u=>u.d),en=Object.entries(m),W=620,rh=32,left=96;if(!en.length){$('divbars').innerHTML='<p class="empty">선택한 범위에 사람이 없습니다.</p>';return}
  const sel=G.filter(gOn),mx=Math.max(1,...en.map(([,x])=>sel.reduce((s,g)=>s+x.c[g],0)));let o='';
  en.forEach(([d,x],i)=>{const y=i*rh+4;let px=left;o+=T(left-8,y+15,d,'end');sel.forEach(g=>{const w=(W-left-50)*x.c[g]/mx;
@@ -251,7 +253,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.clos
  const A=D.meta.axes,sc={};if(u.x)A.forEach((a,i)=>sc[a]=u.x[i]);else u.w.forEach(([k,v,p])=>{if(p!=null)sc[k]=[v,p]});
  const tm=D.hx?avgOf('t:'+u.d+'/'+u.t):null,al=D.hx?hxAvg(0):null,got=Object.values(sc),tot=got.reduce((p,q)=>p+q[1],0),full=!!(u.x&&D.hx);
  $('hxm-h').textContent=u.id+' 근거 점수';
- $('hxm-b').innerHTML=`<p><span class="chip g-${{상:'hi',중:'mid',하:'lo'}[u.g]}">${u.g}</span> ${esc(u.t)} · ${esc(u.lv)} · 점수 A ${u.a}</p>`+
+ $('hxm-b').innerHTML=`<p><span class="chip g-${{상:'hi',중:'mid',하:'lo'}[u.g]||'na'}">${u.g||'미분류'}</span> ${esc(u.t)} · ${esc(u.lv)} · 점수 A ${u.a}</p>`+
   `<div class="hxw" style="grid-template-columns:1fr">${full?'<div>'+hept([[tm.v,u.t+' 평균 ('+tm.n+'명)',1],[u.x.map(x=>x[1]),u.id,0]])+'</div>':''}<table class="hxt"><tr><th>기준</th><th>${u.x?'값':'주요 근거 값'}</th><th class="n">이 직원</th>${D.hx?'<th class="n">팀 평균</th><th class="n">회사 평균</th>':''}</tr>`+
   A.map((a,i)=>{const x=sc[a];return`<tr><td>${esc(a)}</td><td>${x?esc(x[0]):'<span class="chip g-na">없음</span>'}</td><td class="n${x&&x[1]>=3?' hi3':''}">${x?x[1]+'점':'–'}</td>${D.hx?`<td class="n">${f1(tm.v[i])}</td><td class="n">${f1(al.v[i])}</td>`:''}</tr>`}).join('')+
   (u.x?`<tr><td><b>합계(35)</b></td><td></td><td class="n"><b>${tot}</b></td>${D.hx?`<td class="n">${f1(tm.v.reduce((p,q)=>p+q,0))}</td><td class="n">${f1(al.v.reduce((p,q)=>p+q,0))}</td>`:''}</tr>`:'')+
@@ -259,7 +261,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.clos
   (u.x?'결과 엑셀의 근거 값(기준 7개)으로 셈. 설문 미응답(NPS 빈칸)은 0점, 평가 없음은 2점입니다. 근거 점수는 면담 때 볼 참고이고 등급(점수 A)과 따로입니다.'
       :`주요 근거(최대 3개)에 나온 기준만 점수가 있고, 나머지는 '없음'으로 둡니다. ${got.length?'이 직원 주요 근거 점수 합 '+tot+'점('+got.length+'개).':''} 7개 모두 보려면 최신 hr-risk로 결과를 다시 만드세요(근거 값 시트).`)+`</p>`;$('hxm').showModal()});
 function rEmp(){if(!HR)return;const q=($('q').value||'').trim(),rows=D.units.filter(u=>inS(u)&&gOn(u.g)&&(!q||(u.d+' '+u.t+' '+u.w.map(x=>x.join(' ')).join(' ')).includes(q)));$('shown').textContent=rows.length;
- const g2=g=>`<span class="chip g-${{상:'hi',중:'mid',하:'lo'}[g]}">${g}</span>`;
+ const g2=g=>`<span class="chip g-${{상:'hi',중:'mid',하:'lo'}[g]||'na'}">${g||'미분류'}</span>`;
  $('empt').innerHTML='<tr><th>번호</th><th>팀</th><th>직급</th><th>등급</th><th class="n">점수 A</th><th class="n">점수 C</th><th>주요 근거</th><th>조치 방향</th><th>메모</th></tr>'+rows.map(u=>
   `<tr><td class="nw">${esc(u.id)}${pz(u)}</td><td class="nw">${esc(u.t)}<div class="sub">${esc(u.d)}</div></td><td class="nw">${esc(u.lv)}</td><td>${g2(u.g)}${u.st&&u.st!=='재직'?' <span class="chip g-na">'+esc(u.st)+'</span>':''}</td><td class="n">${u.a}</td><td class="n">${esc(u.c)}</td><td>${whyH(u.w)}</td><td class="act">${esc(u.act)}</td><td>${mbtn(u.id,u.id)}</td></tr>`).join('');
  $('empc').innerHTML=rows.map(u=>`<details class="ecard"><summary>${g2(u.g)}<b>${esc(u.id)}</b>${pz(u)}${mbtn(u.id,u.id)}<span class="sub">${esc(u.t)} · ${esc(u.lv)}</span><span class="sc num">A ${u.a}</span>${ICON('down')}</summary><div class="sub">근거</div>${whyH(u.w)}<p><span class="sub">조치</span> ${esc(u.act)}</p></details>`).join('')}
