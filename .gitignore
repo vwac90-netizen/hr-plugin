@@ -1,0 +1,16 @@
+# 다 막고 플러그인만 연다 — 새 데이터 폴더가 생겨도 올라가지 않게
+/*
+!/.gitignore
+!/.claude-plugin/
+!/README.md
+!/hr-risk/
+!/make_dashboard/
+
+# 열어 둔 곳 안에서도 막을 것
+**/.omc/
+**/__pycache__/
+/make_dashboard/시안/
+*.xlsx
+*.xls
+*.csv
+*.html

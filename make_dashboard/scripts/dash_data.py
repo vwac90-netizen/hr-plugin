@@ -1,0 +1,168 @@
+"""대시보드에 넣을 데이터를 모은다 — 결과 엑셀(필수) + 원본 인사 데이터(선택).
+
+- 결과 엑셀만으로 모든 화면 데이터가 나온다.
+- 원본이 있으면 근거 점수(기준 7개 × 0~5점)를 본부 · 팀 단위로 더한다. private/ 대응표는 읽지 않는다
+  (그래서 원본 값을 직원 한 명에게 붙이지 않는다 — DASHBOARD_PLAN.md 0장 (나)).
+- 공유용 데이터에는 개인 행이 없다. 팀 단위 합계만 넣고, 5명 미만 팀은 본부별 '가린 팀 묶음' 하나로 합친다.
+"""
+import calendar, datetime as dt, glob, json, os, re
+from xlsx_read import sheets, table
+
+GRADES = '상중하'
+SMALL = 5  # 이보다 작은 팀은 공유용에서 가림
+
+# 근거 점수표 — md/평가 주요 근거 점수기준표.md (2026-12-07, 검토용)
+def _band(x, cuts):
+    for hi, p in cuts:
+        if x < hi: return p
+    return cuts[-1][1]
+
+RULES = {
+    '직급': lambda x: 0 if x is None else {1: 0, 2: 1, 3: 3, 4: 4}.get(int(round(x)), 5),
+    '근속연수': lambda x: 0 if x is None else _band(x, [(1, 0), (2, 1), (3, 2), (5, 3), (8, 2), (12, 3), (15, 4), (1e9, 5)]),
+    '인상률': lambda x: 0 if x is None else (5 if x <= 0 else _band(x, [(1, 4), (2, 3), (3, 2), (5, 1), (1e9, 0)])),
+    'NPS': lambda x: 0 if x is None else _band(x, [(3, 5), (4, 4), (5, 3), (7, 2), (9, 1), (1e9, 0)]),  # 빈칸 = 설문 미응답 → 0점
+    '최근 평가': lambda x: 2 if x is None else {1: 5, 2: 3, 3: 2, 4: 1, 5: 0}.get(int(round(x)), 2),
+    '승진 보류': lambda x: 0 if x is None else _band(x, [(1, 0), (2, 3), (3, 4), (1e9, 5)]),
+    '야근 3개월': lambda x: 0 if x is None else _band(x, [(5, 0), (10, 1), (15, 2), (20, 3), (30, 4), (1e9, 5)]),
+}
+
+NAME_PATTERNS = (  # 결과 엑셀 이름 — 원문(prompt10)과 지금 hr-risk 이름 둘 다 읽는다
+    (re.compile(r'퇴직위험_결과_(\d{4})(\d{2})$'), 'ym'),
+    (re.compile(r'퇴직위험_(\d{4}-\d{2}-\d{2})_(.+)$'), 'date'),
+)
+
+
+def find_result(arg=None):
+    """파일이면 그대로, 폴더면 그 안에서, 없으면 결과/ 아래 가장 최근 달에서 결과 엑셀을 찾는다."""
+    if arg and os.path.isfile(arg): return arg
+    d = arg or max((p for p in glob.glob(os.path.join('결과', '*')) if re.search(r'\d{4}-\d{2}$', p)), default=None)
+    if not d or not os.path.isdir(d): return None
+    xs = [p for p in glob.glob(os.path.join(d, '퇴직위험_*.xlsx')) if any(rx.match(os.path.basename(p)[:-5]) for rx, _ in NAME_PATTERNS)]
+    return sorted(xs, key=os.path.getmtime)[-1] if xs else None
+
+
+def _asof_target(base, st, asof):
+    for rx, kind in NAME_PATTERNS:
+        m = rx.match(base)
+        if not m: continue
+        if kind == 'date': return asof or m.group(1), m.group(2)
+        y, mo = int(m.group(1)), int(m.group(2))
+        return asof or f'{y:04d}-{mo:02d}-{calendar.monthrange(y, mo)[1]:02d}', str(st.get('예측 대상', ''))
+    return asof or '', str(st.get('예측 대상', ''))
+
+
+# 주요 근거 값 → 점수(점수기준표 4장 '주요 근거에 쓰는 법'). 단위가 맞을 때만 — 같은 이름의 C 모델 지표 값(예: '야근 3개월 0.5')은 점수 없음
+_VAL = {
+    '직급': (r'L(\d+)$', float), '근속연수': (r'([\d.]+)년$', float), '인상률': (r'(-?[\d.]+)%$', float), 'NPS': (r'([\d.]+)$', float),
+    '최근 평가': (r'([SABCD])$', lambda g: {'S': 5, 'A': 4, 'B': 3, 'C': 2, 'D': 1}[g]), '승진 보류': (r'(\d+)회$', float), '야근 3개월': (r'([\d.]+)시간$', float),
+}
+def why_score(k, v):
+    if k not in _VAL or not v: return None
+    m = re.match(_VAL[k][0], str(v).strip())
+    return RULES[k](_VAL[k][1](m.group(1))) if m else None
+
+
+def _why(t):
+    """'근속연수 4.6년 · 직급 L3' → [['근속연수', '4.6년'], ['직급', 'L3']] (값이 없는 근거는 이름만)"""
+    out = []
+    for it in [x.strip() for x in str(t).replace('반려 · 취소', '반려·취소').split(' · ') if x.strip()]:
+        k, _, v = it.rpartition(' ')
+        out.append([k, v] if k and it not in RULES and re.match(r'[-+\d.]|[A-Z]$|L\d', v) else [it, ''])
+    return out
+
+
+def load_result(path, asof=None):
+    d = os.path.dirname(path); base = os.path.basename(path)[:-5]
+    X = sheets(path)
+    st = {r[0]: (r[1] if len(r) > 1 else '') for r in X['상태'] if r}
+    _, emp = table(X['직원']); _, org = table(X['조직'])
+    head = X['직원'][0]
+    col = lambda p: next(k for k in head if str(k).startswith(p))
+    gcol, acol, ccol = col('등급'), col('점수 A'), col('점수 C')
+    asof, target = _asof_target(base, st, asof)
+    cmp_rows, on = [], False
+    for r in X.get('검증', []):
+        if r and r[0] == '[방식 비교]': on = True; continue
+        if on:
+            if not r or (isinstance(r[0], str) and r[0].startswith('[')): break
+            r = (list(r) + [''] * 6)[:6]
+            if r[0] != '방식' and re.fullmatch(r'[\d.]+', str(r[1]).strip()): cmp_rows.append(r[:5])
+    acts = {}
+    for f in glob.glob(os.path.join(d, '공유', '팀장_*.md')):
+        L = open(f, encoding='utf-8').read().splitlines()
+        m = re.match(r'# 조치 방향 — (\S+) (\S+) ', L[0]) if L else None
+        if m: acts[(m.group(1), m.group(2))] = next((l[2:] for l in L if l.startswith('- ')), '')
+    sw = os.path.join(d, base + '_전환제안.json')
+    report = base + '_보고서.md'
+    return {
+        'dir': d, 'base': base, 'file': os.path.basename(path), 'asof': asof, 'target': target, 'st': st,
+        'emp': emp, 'org': org, 'gcol': gcol, 'acol': acol, 'ccol': ccol, 'cmp': cmp_rows, 'acts': acts,
+        'switch': json.load(open(sw, encoding='utf-8')) if os.path.exists(sw) else None,
+        'report': report if os.path.exists(os.path.join(d, report)) else None,
+    }
+
+
+def load_origin(src, asof, root):
+    """원본 인사 데이터 → 팀별 근거 점수 합계. 사번 · 이름은 돌려주는 값에 넣지 않고, 점검용 목록(secret)으로만 따로 준다."""
+    import sys
+    sys.path.insert(0, os.path.join(root, 'hr-risk', 'scripts'))
+    import hr_risk as H  # hr-risk의 지표 계산을 그대로 쓴다(읽기만, 고치지 않음)
+    X = H.load(src); E, F, _ = H.features(X, dt.date.fromisoformat(asof))
+    teams = {}
+    for k in E:
+        key = (str(E[k].get('division_name', '')), str(E[k].get('org_unit_name', '')))
+        t = teams.setdefault(key, {'d': key[0], 't': key[1], 'n': 0, 's': [0] * len(RULES)})
+        t['n'] += 1
+        for i, c in enumerate(RULES): t['s'][i] += RULES[c](F[k].get(c))
+    secret = {'id': {str(k) for k in E}, 'name': {str(r.get('name')) for r in X.get('v_employees_current', []) if r.get('name')}}
+    return {'axes': list(RULES), 'teams': list(teams.values()), 'n': len(E)}, secret
+
+
+def _ref(st):
+    return [[k.strip(), float(v)] for k, v in re.findall(r'([^·()]+?)\s*\(([+-][\d.]+)\)', str(st.get('참고 지표(기준 밖 강한 신호)', '')))]
+
+
+def build(R, hr, origin=None):
+    """화면 하나(HR용 또는 공유용)에 넣을 데이터. 공유용에는 개인 행이 없다."""
+    st = R['st']; g, a, c = R['gcol'], R['acol'], R['ccol']
+    size = {(o['본부'], o['팀']): int(o['인원'] or 0) for o in R['org']}
+    small = {k for k, n in size.items() if n < SMALL}
+    meta = {
+        'hr': hr, 'asof': R['asof'], 'target': R['target'], 'method': str(st.get('등급 방식', '')),
+        'ok': str(st.get('상태', '')).startswith('✅'), 'fail': str(st.get('못 넘은 기준', '') or ''),
+        'file': R['file'], 'src': origin is not None, 'n': len(R['emp']), 'teams': len(R['org']),
+        'report': R['report'] if hr else None, 'small': SMALL, 'axes': list(RULES),
+    }
+    org = []
+    for o in R['org']:
+        k = (o['본부'], o['팀']); hide = (not hr) and k in small
+        org.append({'d': o['본부'], 't': o['팀'], 'n': size[k], 'og': str(o.get('조직 등급', '')), 'act': R['acts'].get(k, ''), 'small': hide,
+                    'c': None if hide else {x: int(o[x] or 0) for x in GRADES}})
+    if hr:
+        units = [{'id': r['번호'], 'd': r['본부'], 't': r['팀'], 'lv': str(r['직급']), 'st': str(r['상태']), 'g': r[g],
+                  'a': int(r[a]) if str(r[a]).strip() != '' else 0, 'c': r[c], 'w': _why(r['주요 근거']), 'act': r['조치 방향']} for r in R['emp']]
+        for u in units:
+            u['dk'] = [x[0] for x in u['w']]
+            for x in u['w']: x.append(why_score(x[0], x[1]))
+    else:
+        grp = {}
+        for r in R['emp']:
+            k = (r['본부'], r['팀']); key = (k[0], None) if k in small else k
+            u = grp.setdefault(key, {'d': key[0], 't': key[1], 'n': 0, 'c': {x: 0 for x in GRADES}, 'h': {x: [0] * 8 for x in GRADES}, 'dr': {}})
+            u['n'] += 1; u['c'][r[g]] += 1; u['h'][r[g]][min(max(int(r[a] or 0), 0), 7)] += 1
+            if r[g] == '상':
+                for nm, _ in _why(r['주요 근거']): u['dr'][nm] = u['dr'].get(nm, 0) + 1
+        units = list(grp.values())
+    hx = None
+    if origin:
+        tm = {}
+        for t in origin['teams']:
+            k = (t['d'], t['t']); key = (k[0], None) if (not hr and k in small) else k
+            x = tm.setdefault(key, {'d': key[0], 't': key[1], 'n': 0, 's': [0] * len(origin['axes'])})
+            x['n'] += t['n']; x['s'] = [p + q for p, q in zip(x['s'], t['s'])]
+        hx = {'axes': origin['axes'], 'teams': list(tm.values())}
+    data = {'meta': meta, 'ref': _ref(st), 'org': org, 'units': units, 'hx': hx}
+    if hr:
+        data['cmp'] = R['cmp']; data['switch'] = R['switch']
+    return data
