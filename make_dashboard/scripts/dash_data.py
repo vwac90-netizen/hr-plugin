@@ -18,15 +18,35 @@ def _band(x, cuts):
         if x < hi: return p
     return cuts[-1][1]
 
+def _na(f):
+    """빈칸(None)은 점수를 매기지 않고 None('자료 없음')을 돌려준다 — 0점은 '위험이 가장 낮음'이라 빈칸을 0으로 채우지 않는다
+    (hr-risk SKILL.md '빈 칸은 0으로 채우지 않고 자료 없음'). 설문 미응답도 위험으로도 안전으로도 세지 않는다('응답하지 않을 자유')."""
+    return lambda x: None if x is None else f(x)
+
 RULES = {
-    '직급': lambda x: 0 if x is None else {1: 0, 2: 1, 3: 3, 4: 4}.get(int(round(x)), 5),
-    '근속연수': lambda x: 0 if x is None else _band(x, [(1, 0), (2, 1), (3, 2), (5, 3), (8, 2), (12, 3), (15, 4), (1e9, 5)]),
-    '인상률': lambda x: 0 if x is None else (5 if x <= 0 else _band(x, [(1, 4), (2, 3), (3, 2), (5, 1), (1e9, 0)])),
-    'NPS': lambda x: 0 if x is None else _band(x, [(3, 5), (4, 4), (5, 3), (7, 2), (9, 1), (1e9, 0)]),  # 빈칸 = 설문 미응답 → 0점
-    '최근 평가': lambda x: 2 if x is None else {1: 5, 2: 3, 3: 2, 4: 1, 5: 0}.get(int(round(x)), 2),
-    '승진 보류': lambda x: 0 if x is None else _band(x, [(1, 0), (2, 3), (3, 4), (1e9, 5)]),
-    '야근 3개월': lambda x: 0 if x is None else _band(x, [(5, 0), (10, 1), (15, 2), (20, 3), (30, 4), (1e9, 5)]),
+    '직급': _na(lambda x: {1: 0, 2: 1, 3: 3, 4: 4}.get(int(round(x)), 5)),
+    '근속연수': _na(lambda x: _band(x, [(1, 0), (2, 1), (3, 2), (5, 3), (8, 2), (12, 3), (15, 4), (1e9, 5)])),
+    '인상률': _na(lambda x: 5 if x <= 0 else _band(x, [(1, 4), (2, 3), (3, 2), (5, 1), (1e9, 0)])),
+    'NPS': _na(lambda x: _band(x, [(3, 5), (4, 4), (5, 3), (7, 2), (9, 1), (1e9, 0)])),
+    '최근 평가': _na(lambda x: {1: 5, 2: 3, 3: 2, 4: 1, 5: 0}.get(int(round(x)), 2)),
+    '승진 보류': _na(lambda x: _band(x, [(1, 0), (2, 3), (3, 4), (1e9, 5)])),
+    '야근 3개월': _na(lambda x: _band(x, [(5, 0), (10, 1), (15, 2), (20, 3), (30, 4), (1e9, 5)])),
 }
+
+
+def _team(d, t):
+    """팀 합계 칸 — s = 기준별 점수 합, m = 기준별 자료가 있는 인원(평균의 분모). n = 팀 인원."""
+    return {'d': d, 't': t, 'n': 0, 's': [0] * len(RULES), 'm': [0] * len(RULES)}
+
+
+def _add(t, scores):
+    t['n'] += 1
+    for i, p in enumerate(scores):
+        if p is not None: t['s'][i] += p; t['m'][i] += 1
+
+
+def _avg(s, m):
+    return [round(a / b, 4) if b else None for a, b in zip(s, m)]
 
 NAME_PATTERNS = (  # 결과 엑셀 이름 — 원문(prompt10)과 지금 hr-risk 이름 둘 다 읽는다
     (re.compile(r'퇴직위험_결과_(\d{4})(\d{2})$'), 'ym'),
@@ -129,9 +149,7 @@ def load_origin(src, asof, root):
     teams = {}
     for k in E:
         key = (str(E[k].get('division_name', '')), str(E[k].get('org_unit_name', '')))
-        t = teams.setdefault(key, {'d': key[0], 't': key[1], 'n': 0, 's': [0] * len(RULES)})
-        t['n'] += 1
-        for i, c in enumerate(RULES): t['s'][i] += RULES[c](F[k].get(c))
+        _add(teams.setdefault(key, _team(*key)), [RULES[c](F[k].get(c)) for c in RULES])
     secret = {'id': {str(k) for k in E}, 'name': {str(r.get('name')) for r in X.get('v_employees_current', []) if r.get('name')}}
     return {'axes': list(RULES), 'teams': list(teams.values()), 'n': len(E)}, secret
 
@@ -182,17 +200,20 @@ def build(R, hr, origin=None):
         for r in R['emp']:
             v = R['vals'].get(str(r['번호']))
             if not v: continue
-            t = acc.setdefault((r['본부'], r['팀']), {'d': r['본부'], 't': r['팀'], 'n': 0, 's': [0] * len(RULES)})
-            t['n'] += 1; t['s'] = [p + RULES[k](x) for p, k, x in zip(t['s'], RULES, v)]
+            _add(acc.setdefault((r['본부'], r['팀']), _team(r['본부'], r['팀'])), [RULES[k](x) for k, x in zip(RULES, v)])
         teams_src = list(acc.values())
     meta['hxsrc'] = '원본' if origin else ('결과' if teams_src else None)
     if teams_src:
-        tm = {}
+        tm, dv, al = {}, {}, _team('', '')
         for t in teams_src:
             k = (t['d'], t['t']); key = (k[0], None) if (not hr and k in small) else k
-            x = tm.setdefault(key, {'d': key[0], 't': key[1], 'n': 0, 's': [0] * len(RULES)})
-            x['n'] += t['n']; x['s'] = [p + q for p, q in zip(x['s'], t['s'])]
-        hx = {'axes': list(RULES), 'teams': list(tm.values())}
+            for x in (tm.setdefault(key, _team(*key)), dv.setdefault(k[0], _team(k[0], None)), al):
+                x['n'] += t['n']; x['s'] = [p + q for p, q in zip(x['s'], t['s'])]; x['m'] = [p + q for p, q in zip(x['m'], t['m'])]
+        # 평균은 기준마다 '자료가 있는 인원'으로 나눈다(빈칸을 0으로 세지 않음). 본부 · 회사 평균도 여기서 낸다.
+        # 공유용에는 평균만 넣고 합계 s · 응답 수 m은 넣지 않는다 — 작은 팀에서 누가 설문에 답하지 않았는지 짐작할 수 있기 때문.
+        out = lambda x: {'n': x['n'], 'v': _avg(x['s'], x['m']), **({'m': x['m']} if hr else {})}
+        hx = {'axes': list(RULES), 'teams': [{'d': x['d'], 't': x['t'], **out(x)} for x in tm.values()],
+              'div': {d: out(x) for d, x in dv.items()}, 'all': out(al)}
     data = {'meta': meta, 'ref': _ref(st), 'org': org, 'units': units, 'hx': hx}
     if hr:
         data['cmp'] = R['cmp']; data['switch'] = R['switch']

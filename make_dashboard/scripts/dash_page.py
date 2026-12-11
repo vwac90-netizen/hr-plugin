@@ -36,7 +36,7 @@ button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer}.b
 .btn:hover{border-color:#9aa3ad}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:1px}.btn.icon{width:32px;padding:0;justify-content:center}
 .btn.pri{background:var(--ink);color:#fff;border-color:var(--ink)}.btn[disabled]{opacity:.5;cursor:default}
 .chip{display:inline-block;padding:0 7px;border-radius:3px;font-size:12px;font-weight:700;line-height:20px;color:#fff;white-space:nowrap}.g-hi{background:var(--hi)}.g-mid{background:var(--mid)}.g-lo{background:var(--lo)}
-.g-na{background:#eef0f3;color:var(--sub);font-weight:400}.g-line{background:#fff;color:var(--sub);border:1px solid var(--line);font-weight:400;line-height:18px}
+.g-na{background:#eef0f3;color:var(--sub);font-weight:400}.k-note{grid-column:1/-1;margin:0}.na{color:var(--sub);font-size:11px;font-weight:400;white-space:nowrap}.g-line{background:#fff;color:var(--sub);border:1px solid var(--line);font-weight:400;line-height:18px}
 .st{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;padding:2px 10px;border-radius:3px;white-space:nowrap}.st.ok{background:#e6f4ea;color:var(--ok)}.st.warn{background:#fdecea;color:var(--warn)}
 table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{position:sticky;top:0;background:#f8f9fa;font-weight:700;color:var(--sub);font-size:12px;z-index:1}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
@@ -120,6 +120,9 @@ function agg(){const a={n:0,u:0,c:{상:0,중:0,하:0},h:{상:Array(8).fill(0),�
  D.units.forEach(u=>{if(!inS(u))return;if(HR){a.n++;if(!G.includes(u.g)){a.u++;return}a.c[u.g]++;a.h[u.g][Math.min(Math.max(u.a,0),7)]++;if(u.g==='상')u.dk.forEach(k=>a.dr[k]=(a.dr[k]||0)+1)}
   else{a.n+=u.n;a.u+=u.u||0;G.forEach(g=>{a.c[g]+=u.c[g];u.h[g].forEach((v,i)=>a.h[g][i]+=v)});for(const k in u.dr)a.dr[k]=(a.dr[k]||0)+u.dr[k]}});
  a.sel=G.filter(gOn).reduce((s,g)=>s+a.c[g],0)+(gOn('')?a.u:0);return a}
+// 미분류(빈 등급) 읽는 법 — 빈 등급이 1명 이상일 때만 미분류를 보인다. 등급이 매겨진 인원이 0명이면 비율을 0%로 두지 않고 '–'와 아래 문구를 적는다(0%만 보이면 위험이 없다고 읽히기 때문).
+const NOG='등급이 매겨진 인원이 없다',gd=x=>G.reduce((s,g)=>s+x.c[g],0),nogH=k=>`<p class="empty">미분류 ${k}명 — ${NOG}. 0%가 아니라 판단할 수 없음입니다.</p>`;
+const inc=k=>k>0?` · 미분류 ${k}명 포함`:'';
 const few=n=>!HR&&n>0&&n<SMALL;const FEW=`<p class="empty">선택한 범위가 ${SMALL}명 미만이라 가렸습니다(공유용 규칙).</p>`;
 // ---- 그림 도구 ----
 const T=(x,y,t,a='start',c='#5b6573',s=12,b=0)=>`<text x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" text-anchor="${a}" font-size="${s}" fill="${c}" stroke="#fff" stroke-width="3" paint-order="stroke"${b?' font-weight="700"':''}>${esc(t)}</text>`;
@@ -135,42 +138,50 @@ const scopeName=()=>[F.d,F.t,HR&&F.l].filter(Boolean).join(' · ')||'회사 전�
 // ---- 대시보드 그림 6개 ----
 function cScore(a){const sel=G.filter(gOn),n=[...Array(8)].map((_,v)=>sel.reduce((s,g)=>s+a.h[g][v],0)),tot=n.reduce((p,q)=>p+q,0);
  const note='3개 이상 해당 = 상 · 2개 = 중 · 0~1개 = 하. 점수는 먼저 확인할 순서이고 퇴사 확률이 아닙니다.',L=lg(sel.map(g=>[g,GC[g]]));
- if(!tot)return card('c-score','점수 분포',note,'<p class="empty">선택한 범위에 사람이 없습니다.</p>',L);if(few(tot))return card('c-score','점수 분포',note,FEW,L);
+ if(!tot)return card('c-score','점수 분포',note,a.u&&!gd(a)?nogH(a.u):'<p class="empty">선택한 범위에 사람이 없습니다.</p>',L);if(few(tot))return card('c-score','점수 분포',note,FEW,L);
  const W=440,H=176,top=22,base=140,left=16,bw=(W-left*2)/8,mx=Math.max(1,...n);let o=`<line x1="${left}" x2="${W-left}" y1="${base}" y2="${base}" stroke="#c5cbd3"/>`;
  n.forEach((k,v)=>{const x=left+v*bw+3,g=sel.reduce((b,g)=>a.h[g][v]>a.h[b][v]?g:b,sel[0]),h=Math.max((base-top)*k/mx,5);
   if(k)o+=`<path data-tip="점수 ${v} · ${k}명 · 가장 많은 등급 ${g}" d="M${x.toFixed(1)},${base} V${(base-h+4).toFixed(1)} q0,-4 4,-4 H${(x+bw-10).toFixed(1)} q4,0 4,4 V${base} Z" fill="${GC[g]}"/>`+T(x+(bw-6)/2,base-h-6,k,'middle','#1d232b',12,1);
   o+=T(x+(bw-6)/2,base+16,v,'middle')});o+=T(W/2,base+33,'해당한 기준 수(점수 A, 0~7)','middle','#5b6573',11);
  card('c-score','점수 분포',note,svg(W,H,'점수 A별 인원',o),L)}
 const HXS=D.meta.hxsrc==='결과'?'결과 엑셀의 근거 값으로 셈':'원본 인사 데이터로 셈',HXE='최신 hr-risk 결과(근거 값 시트)나 원본 인사 데이터(실행할 때 --source)를 넣으면 보입니다.';
-function hxAvg(on){const n0=D.hx.axes.length,s=Array(n0).fill(0);let n=0;D.hx.teams.forEach(r=>{if(on&&!inD(r))return;n+=r.n;r.s.forEach((v,i)=>s[i]+=v)});return{n,v:s.map(x=>n?x/n:0)}}
+// 평균은 스크립트(dash_data.py)가 기준마다 '자료가 있는 인원'으로 나눠 넣는다. null = 자료 없음(0점 아님).
+const NA=()=>({n:0,v:Array(D.hx.axes.length).fill(null)});
+const sm=v=>v.reduce((p,q)=>p+(q??0),0),cn=v=>v.filter(x=>x!=null).length,fv=v=>v==null?'–':f1(v);
+const NAH='<span class="na">자료 없음</span>';
+const totH=(v,f=f1)=>f(sm(v))+(cn(v)<v.length?` <span class="na">${cn(v)}개 기준</span>`:'');
+function hxTeam(d,t){return D.hx.teams.find(r=>(!d||r.d===d)&&r.t===t)}
+function hxAvg(on){if(on&&F.t)return hxTeam(F.d,F.t)||NA();if(on&&F.d)return D.hx.div[F.d]||NA();return D.hx.all}
 function cAxes(){const t='기준별 근거 점수 평균 '+'<span class="chip g-line">검토용</span>';
  if(!D.hx)return card('c-axes',t,'점수표: md/평가 주요 근거 점수기준표.md (검토용).',`<p class="empty">${HXE}</p>`);
  const al=hxAvg(0),sc=hxAvg(1),on=!!(F.d||F.t),A=D.hx.axes,W=440,left=76,rh=26,pw=W-left-70,H=rh*A.length+24;let o='';
  for(let k=0;k<6;k++){const x=left+pw*k/5;o+=`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="0" y2="${H-20}" stroke="#eef0f3"/>`+T(x,H-6,k,'middle','#8a939e',10)}
  const x3=left+pw*3/5;o+=`<line x1="${x3.toFixed(1)}" x2="${x3.toFixed(1)}" y1="0" y2="${H-20}" stroke="#c5cbd3" stroke-dasharray="3 3"/>`;
- A.forEach((a,i)=>{const y=i*rh+6,xa=left+pw*al.v[i]/5,xs=left+pw*sc.v[i]/5;o+=T(left-8,y+13,a,'end','#1d232b');
-  o+=`<rect class="bar" x="${left}" y="${y+4}" width="${Math.max(xa-left,2).toFixed(1)}" height="10" rx="3" fill="#c5cbd3" data-tip="${esc(a)} 회사 전체 평균 ${f1(al.v[i])}점"/>`;
-  if(on)o+=`<circle cx="${xs.toFixed(1)}" cy="${y+9}" r="5.5" fill="#1d232b" stroke="#fff" stroke-width="2" data-tip="${esc(a)} ${esc(scopeName())} 평균 ${f1(sc.v[i])}점"/>`;
-  o+=T(left+pw+10,y+13,on?`${f1(sc.v[i])} / ${f1(al.v[i])}`:f1(al.v[i]),'start','#1d232b',11)});
- card('c-axes',t,`0~5점, 점선 3점 = 해당이 시작되는 점수. ${HXS} · ${on?`오른쪽 = ${esc(scopeName())} / 회사 전체. `:''}등급 · 직급 필터는 적용되지 않습니다(팀 단위 평균).`,svg(W,H,'기준별 근거 점수 평균',o),lg(on?[[scopeName(),'#1d232b'],['회사 전체','#c5cbd3']]:[['회사 전체','#c5cbd3']]))}
+ A.forEach((a,i)=>{const y=i*rh+6,xa=left+pw*(al.v[i]??0)/5,xs=left+pw*(sc.v[i]??0)/5,na=v=>v==null?'자료 없음':f1(v);o+=T(left-8,y+13,a,'end','#1d232b');
+  if(al.v[i]!=null)o+=`<rect class="bar" x="${left}" y="${y+4}" width="${Math.max(xa-left,2).toFixed(1)}" height="10" rx="3" fill="#c5cbd3" data-tip="${esc(a)} 회사 전체 평균 ${f1(al.v[i])}점"/>`;
+  if(on&&sc.v[i]!=null)o+=`<circle cx="${xs.toFixed(1)}" cy="${y+9}" r="5.5" fill="#1d232b" stroke="#fff" stroke-width="2" data-tip="${esc(a)} ${esc(scopeName())} 평균 ${f1(sc.v[i])}점"/>`;
+  o+=T(left+pw+10,y+13,on?`${na(sc.v[i])} / ${na(al.v[i])}`:na(al.v[i]),'start',(on?sc.v[i]:al.v[i])==null?'#8a939e':'#1d232b',11)});
+ card('c-axes',t,`0~5점, 점선 3점 = 해당이 시작되는 점수. 빈칸(설문 미응답 등)은 0점으로 세지 않고 자료가 있는 사람만으로 평균을 냅니다. ${HXS} · ${on?`오른쪽 = ${esc(scopeName())} / 회사 전체. `:''}등급 · 직급 필터는 적용되지 않습니다(팀 단위 평균).`,svg(W,H,'기준별 근거 점수 평균',o),lg(on?[[scopeName(),'#1d232b'],['회사 전체','#c5cbd3']]:[['회사 전체','#c5cbd3']]))}
 function cDrv(a){const note=`상 ${a.c['상']}명의 주요 근거(사람당 최대 3개)에 몇 번 나왔는지. 사람 수가 아닌 합계입니다.`;
  if(!gOn('상'))return card('c-drv','상 등급의 주요 근거',note,'<p class="empty">등급 필터에 상이 없어 비어 있습니다.</p>');
- if(!a.c['상'])return card('c-drv','상 등급의 주요 근거',note,'<p class="empty">선택한 범위에 상 등급이 없습니다.</p>');if(few(a.c['상']))return card('c-drv','상 등급의 주요 근거',note,FEW);
+ if(!a.c['상'])return card('c-drv','상 등급의 주요 근거',note,a.u&&!gd(a)?nogH(a.u):'<p class="empty">선택한 범위에 상 등급이 없습니다.</p>');if(few(a.c['상']))return card('c-drv','상 등급의 주요 근거',note,FEW);
  const rows=Object.entries(a.dr).sort((p,q)=>q[1]-p[1]).slice(0,7),W=440,left=92,rh=26,pw=W-left-70,H=rh*rows.length+6,n=a.c['상'];let o='';
  rows.forEach(([k,c],i)=>{const y=i*rh+4,w=pw*c/n;o+=T(left-8,y+13,k,'end','#1d232b')+`<rect class="bar" data-tip="상 ${n}명 중 ${c}명의 주요 근거에 ${esc(k)}" x="${left}" y="${y+2}" width="${w.toFixed(1)}" height="14" rx="3" fill="${GC['상']}"/>`+T(left+w+6,y+13,`${c}명 · ${pct(c/n)}`,'start','#1d232b',12)});
  card('c-drv','상 등급의 주요 근거',note,svg(W,H,'상 등급 주요 근거 빈도',o))}
-function totalRate(){let n=0,h=0;D.units.forEach(u=>{if(HR){n++;h+=u.g==='상'}else{n+=u.n;h+=u.c['상']}});return n?h/n:0}
+function totalRate(){let n=0,h=0,k=0;D.units.forEach(u=>{if(HR){n++;h+=u.g==='상';k+=G.includes(u.g)}else{n+=u.n;h+=u.c['상'];k+=gd(u)}});return n&&k?h/n:null}
+const totTxt=t=>t==null?`– (${NOG})`:pct(t);
 function byKey(key){const m={};D.units.forEach(u=>{if(!inS(u))return;const k=key(u);if(k==null)return;const x=m[k]||(m[k]={n:0,h:0,c:{상:0,중:0,하:0}});
  if(HR){x.n++;x.h+=u.g==='상';if(G.includes(u.g))x.c[u.g]++}else{x.n+=u.n;x.h+=u.c['상'];G.forEach(g=>x.c[g]+=u.c[g])}});return m}
-function cDiv(){const tot=totalRate(),m=byKey(u=>u.d),rows=Object.entries(m).map(([d,x])=>[d,x.h/x.n,x.n,x.h]).sort((p,q)=>q[1]-p[1]);
- const note=`점선 = 회사 전체 ${pct(tot)}. 인원이 다르니 수보다 비율로 비교합니다. 등급 필터는 적용되지 않습니다.`;
+function cDiv(){const tot=totalRate(),m=byKey(u=>u.d),rows=Object.entries(m).map(([d,x])=>[d,gd(x)?x.h/x.n:null,x.n,x.h,x.n-gd(x)]).sort((p,q)=>(q[1]??-1)-(p[1]??-1));
+ const note=`점선 = 회사 전체 ${totTxt(tot)}. ${rows.some(r=>r[4]>0)?'비율 = 상 ÷ 전체 인원(미분류 포함). ':''}인원이 다르니 수보다 비율로 비교합니다. 등급 필터는 적용되지 않습니다.`;
  if(!rows.length)return card('c-div','본부별 상 비율',note,'<p class="empty">선택한 범위에 사람이 없습니다.</p>');
- const mx=Math.max(.3,Math.max(...rows.map(r=>r[1]))+.05),[H,o]=rateRows(rows.map(([d,r,n,s])=>[d,r,GC['상'],`${pct(r)} · ${s}/${n}명`,`${d} 상 ${s}명 / ${n}명 = ${pct(r)}`]),440,92,mx,tot);
+ const mx=Math.max(.3,Math.max(0,...rows.map(r=>r[1]??0))+.05),[H,o]=rateRows(rows.map(([d,r,n,s,k])=>[d,r,GC['상'],r==null?`– · ${NOG} (미분류 ${k}명)`:`${pct(r)} · ${s}/${n}명${inc(k)}`,`${d} 상 ${s}명 / ${n}명 = ${r==null?'–':pct(r)}${inc(k)}`]),440,92,mx,tot);
  card('c-div','본부별 상 비율',note,svg(440,H,'본부별 상 비율',o))}
 function cTeam(){const tot=totalRate(),m=byKey(u=>u.t),og={};D.org.forEach(o=>og[o.d+'/'+o.t]=o);const rows=[];
  D.org.filter(inD).forEach(o=>{if(o.small){rows.push([o.t,null,'',`${SMALL}명 미만 · 가림`,'',-1]);return}const x=m[o.t];if(!x)return;
-  rows.push([o.t,x.h/x.n,GC[o.og]||'#8a939e',`${pct(x.h/x.n)} · ${x.h}/${x.n}명`,`${o.d} ${o.t} 상 ${x.h}명 / ${x.n}명 · 조직 등급 ${o.og}`,x.h/x.n])});
- rows.sort((p,q)=>q[5]-p[5]);const note='막대 색 = 조직 등급. 점선 = 회사 전체.'+(HR?'':` ${SMALL}명 미만 팀은 비율을 가립니다.`)+' 등급 필터는 적용되지 않습니다.',L=lg([['조직 상',GC['상']],['중',GC['중']],['하',GC['하']]]);
+  const k=x.n-gd(x);if(!gd(x)){rows.push([o.t,null,'',`– · ${NOG} (미분류 ${k}명)`,'',-.5]);return}
+  rows.push([o.t,x.h/x.n,GC[o.og]||'#8a939e',`${pct(x.h/x.n)} · ${x.h}/${x.n}명${inc(k)}`,`${o.d} ${o.t} 상 ${x.h}명 / ${x.n}명${inc(k)} · 조직 등급 ${o.og}`,x.h/x.n])});
+ rows.sort((p,q)=>q[5]-p[5]);const note=`막대 색 = 조직 등급. 점선 = 회사 전체 ${totTxt(tot)}.`+(HR?'':` ${SMALL}명 미만 팀은 비율을 가립니다.`)+' 등급 필터는 적용되지 않습니다.',L=lg([['조직 상',GC['상']],['중',GC['중']],['하',GC['하']]]);
  if(!rows.length)return card('c-team','팀별 상 비율',note,'<p class="empty">선택한 범위에 팀이 없습니다.</p>',L);
  const vs=rows.filter(r=>r[1]!=null).map(r=>r[1]),mx=Math.max(.3,(vs.length?Math.max(...vs):0)+.05),[H,o]=rateRows(rows,440,104,mx,tot,24);
  card('c-team','팀별 상 비율',note,svg(440,H,'팀별 상 비율',o),L)}
@@ -187,8 +198,9 @@ function cTrend(){const t=D.trend||[],note='회사 전체 상 · 중 · 하 인�
 // ---- 인원 · 본부 · 조직 · 근거 점수 · 직원 ----
 let first=true;
 function count(el,t){if(!first||RM()){el.textContent=t;return}let s=null;const f=ts=>{s=s||ts;const p=Math.min((ts-s)/500,1);el.textContent=Math.round(t*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
-function rKpi(a){const box=$('kpi');box.innerHTML=`<div><span class="sub">${esc(scopeName())}</span><b class="num"></b></div>`+G.map((g,i)=>`<div class="k-${['hi','mid','lo'][i]}${gOn(g)?'':' off'}"><span class="sub"><span class="chip g-${['hi','mid','lo'][i]}">${g}</span> ${a.n?pct(a.c[g]/a.n):'–'}</span><b class="num"></b></div>`).join('')
-  +(a.u?`<div class="k-na${gOn('')?'':' off'}"><span class="sub"><span class="chip g-na">미분류</span> ${pct(a.u/a.n)} · 등급 빈칸</span><b class="num"></b></div>`:'');
+function rKpi(a){const box=$('kpi');box.innerHTML=`<div><span class="sub">${esc(scopeName())}</span><b class="num"></b></div>`+G.map((g,i)=>`<div class="k-${['hi','mid','lo'][i]}${gOn(g)?'':' off'}"><span class="sub"><span class="chip g-${['hi','mid','lo'][i]}">${g}</span> ${a.n&&gd(a)?pct(a.c[g]/a.n):'–'}</span><b class="num"></b></div>`).join('')
+  +(a.u?`<div class="k-na${gOn('')?'':' off'}"><span class="sub"><span class="chip g-na">미분류</span> ${pct(a.u/a.n)} · 등급 빈칸</span><b class="num"></b></div>`:'')
+  +(a.u?`<p class="sub k-note">${gd(a)?`비율은 미분류 ${a.u}명을 포함한 ${a.n}명 기준입니다.`:`${NOG} — 상 · 중 · 하 비율은 0%가 아니라 판단할 수 없음입니다.`}</p>`:'');
  box.style.gridTemplateColumns=a.u&&innerWidth>720?'repeat(5,1fr)':'';
  const bs=box.querySelectorAll('b');count(bs[0],a.n);G.forEach((g,i)=>count(bs[i+1],a.c[g]));if(a.u)count(bs[4],a.u)}
 function rDiv(){const m=byKey(u=>u.d),en=Object.entries(m),W=620,rh=32,left=96;if(!en.length){$('divbars').innerHTML='<p class="empty">선택한 범위에 사람이 없습니다.</p>';return}
@@ -196,38 +208,44 @@ function rDiv(){const m=byKey(u=>u.d),en=Object.entries(m),W=620,rh=32,left=96;i
  en.forEach(([d,x],i)=>{const y=i*rh+4;let px=left;o+=T(left-8,y+15,d,'end');sel.forEach(g=>{const w=(W-left-50)*x.c[g]/mx;
   if(w)o+=`<rect class="bar" style="animation-delay:${(i*.08).toFixed(2)}s" x="${px.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="20" fill="${GC[g]}" data-tip="${esc(d)} ${g} ${x.c[g]}명"/>`;
   if(w>20)o+=`<text x="${(px+w/2).toFixed(1)}" y="${y+14}" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">${x.c[g]}</text>`;px+=w});
-  o+=T(px+6,y+15,sel.reduce((s,g)=>s+x.c[g],0)+'명','start','#1d232b')});
+  o+=T(px+6,y+15,gd(x)?sel.reduce((s,g)=>s+x.c[g],0)+'명':`미분류 ${x.n}명 — ${NOG}`,'start',gd(x)?'#1d232b':'#8a939e')});
  $('divbars').innerHTML=`<svg viewBox="0 0 ${W} ${rh*en.length+6}" class="chart" role="img" aria-label="본부별 등급 인원">${o}</svg>`}
 const MEMO_KEY='hrdash-memo';let MEMO={};if(HR){try{MEMO=JSON.parse(localStorage.getItem(MEMO_KEY)||'{}')}catch(_){}}
 const mk=k=>D.meta.asof+'/'+k;const mbtn=(k,lab)=>HR?`<button class="memo${MEMO[mk(k)]?' has':''}" data-memo="${esc(k)}" data-lab="${esc(lab)}" aria-label="${esc(lab)} 메모">${ICON('memo')}</button>`:'';
 function rOrg(){const rows=D.org.filter(inD);$('orgn').textContent=rows.length+'개 팀';
  $('orgt').innerHTML='<tr><th>본부</th><th>팀</th><th class="n">인원</th><th class="n">상</th><th class="n">중</th><th class="n">하</th><th class="n">상 비율</th><th>조직 등급</th><th>조치 방향</th>'+(HR?'<th>메모</th>':'')+'</tr>'+rows.map(o=>{
-  const cells=o.small?`<td class="n" colspan="3"><span class="chip g-na">${SMALL}명 미만</span></td>`:G.map(g=>`<td class="n">${o.c[g]}</td>`).join(''),rate=o.small?'–':pct(o.c['상']/o.n);
+  const cells=o.small?`<td class="n" colspan="3"><span class="chip g-na">${SMALL}명 미만</span></td>`:G.map(g=>`<td class="n">${o.c[g]}</td>`).join(''),k=o.small?0:o.n-gd(o),rate=o.small?'–':!gd(o)?`– <span class="na">${NOG}</span>`:pct(o.c['상']/o.n)+(k>0?` <span class="na">미분류 ${k}명 포함</span>`:'');
   return `<tr><td class="nw">${esc(o.d)}${zb('d:'+o.d,o.d)}</td><td class="nw">${esc(o.t)}${o.small?'':zb('t:'+o.d+'/'+o.t,o.t)}</td><td class="n">${o.n}</td>${cells}<td class="n">${rate}</td><td><span class="chip g-${{상:'hi',중:'mid',하:'lo'}[o.og]||'na'}">${esc(o.og)}</span></td><td class="act">${esc(o.act)}</td>${HR?`<td>${mbtn('팀/'+o.d+'/'+o.t,o.t)}</td>`:''}</tr>`}).join('');
  $('orgc').innerHTML=rows.map(o=>`<div class="ocard"><div class="oc-h"><b>${esc(o.t)}</b>${o.small?'':zb('t:'+o.d+'/'+o.t,o.t)}<span class="sub">${esc(o.d)} · ${o.n}명</span>${HR?mbtn('팀/'+o.d+'/'+o.t,o.t):''}<span class="chip g-${{상:'hi',중:'mid',하:'lo'}[o.og]||'na'}">${esc(o.og)}</span></div><div class="num">${o.small?`<span class="chip g-na">${SMALL}명 미만</span>`:G.map(g=>`${g} <b>${o.c[g]}</b>`).join(' · ')}</div><div class="sub">${esc(o.act)}</div></div>`).join('')}
 function hept(sets){const A=D.hx.axes,P=(i,v)=>{const a=-Math.PI/2+2*Math.PI*i/A.length;return[(92*v/5*Math.cos(a)),(92*v/5*Math.sin(a))]},pg=v=>v.map((x,i)=>P(i,x).map(n=>n.toFixed(1)).join(',')).join(' ');
  let o='';[5,3].forEach(l=>o+=`<polygon points="${pg(Array(A.length).fill(l))}" fill="none" stroke="${l===3?'#9aa3ad':'#dde1e6'}"${l===3?' stroke-dasharray="3 3"':''}/>`);
- A.forEach((a,i)=>{const[x,y]=P(i,5),[lx,ly]=P(i,6.1);o+=`<line x1="0" y1="0" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#eef0f3"/>`+T(lx,ly+4,a,Math.abs(lx)<8?'middle':lx>0?'start':'end','#1d232b',11)});
- sets.forEach(([v,lab,fill,c])=>o+=fill?`<polygon points="${pg(v)}" fill="#8a939e" fill-opacity=".25" stroke="#5b6573" data-tip="${esc(lab)}"/>`:`<polygon points="${pg(v)}" fill="none" stroke="${c||'#1d232b'}" stroke-width="2.5" data-tip="${esc(lab)}"/>`);
+  const miss=new Set();sets.forEach(([v])=>v.forEach((x,i)=>{if(x==null)miss.add(i)}));
+ A.forEach((a,i)=>{const[x,y]=P(i,5),[lx,ly]=P(i,6.1),an=Math.abs(lx)<8?'middle':lx>0?'start':'end';o+=`<line x1="0" y1="0" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#eef0f3"/>`+T(lx,ly+4,a,an,'#1d232b',11)+(miss.has(i)?T(lx,ly+17,'자료 없음',an,'#8a939e',10):'')});
+ // 자료 없는 축은 0점(중심)과 구별되게 그 꼭짓점에 닿는 변을 회색 점선으로 그린다
+ const eg=(v,c,w)=>v.map((x,i)=>{const j=(i+1)%v.length,na=x==null||v[j]==null,[x1,y1]=P(i,x??0),[x2,y2]=P(j,v[j]??0);return`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${na?'#9aa3ad':c}" stroke-width="${na?1.5:w}"${na?' stroke-dasharray="3 3"':''}/>`}).join('');
+ sets.forEach(([v,lab,fill,c])=>{const full=v.every(x=>x!=null),pv=v.map(x=>x??0);
+  o+=fill?`<polygon points="${pg(pv)}" fill="#8a939e" fill-opacity=".25" stroke="${full?'#5b6573':'none'}" data-tip="${esc(lab)}"/>`+(full?'':eg(v,'#5b6573',1))
+         :`<polygon points="${pg(pv)}" fill="none" stroke="${full?c||'#1d232b':'none'}" stroke-width="2.5" data-tip="${esc(lab)}"/>`+(full?'':eg(v,c||'#1d232b',2.5))});
  return `<svg viewBox="-178 -118 356 236" role="img" aria-label="근거 점수 칠각형">${o}</svg>`+lg(sets.map(([,l,f,c])=>[l,f?'#8a939e':(c||'#1d232b')]))}
-function avgOf(k){const n0=D.hx.axes.length,s=Array(n0).fill(0);let n=0;const[kind,rest]=[k.slice(0,1),k.slice(2)];
- D.hx.teams.forEach(r=>{if(kind==='d'?r.d!==rest:(r.d+'/'+r.t)!==rest)return;n+=r.n;r.s.forEach((v,i)=>s[i]+=v)});return{n,v:s.map(x=>n?x/n:0)}}
+function avgOf(k){const[kind,rest]=[k.slice(0,1),k.slice(2)];
+ if(kind==='d')return D.hx.div[rest]||NA();const r=D.hx.teams.find(r=>r.d+'/'+r.t===rest);return r||NA()}
 const zb=(k,lab)=>D.hx?`<button class="mg" data-hxm="${esc(k)}" aria-label="${esc(lab)} 근거 점수 보기" title="${esc(lab)} 근거 점수">${ICON('zoom')}</button>`:'';
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-hxm]');if(!b||!D.hx)return;const k=b.dataset.hxm,lab=k.slice(2).replace('/',' '),x=avgOf(k),al=hxAvg(0),A=D.hx.axes;
  if(!x.n)return;$('hxm-h').textContent=lab+' 근거 점수';
  $('hxm-b').innerHTML=`<div class="hxw" style="grid-template-columns:1fr">${hept([[al.v,'회사 전체 평균',1],[x.v,lab+' 평균 ('+x.n+'명)',0]])}<table class="hxt"><tr><th>기준</th><th class="n">${esc(lab)}</th><th class="n">회사 전체</th></tr>`+
-  A.map((a,i)=>`<tr><td>${esc(a)}</td><td class="n${x.v[i]>=3?' hi3':''}">${f1(x.v[i])}</td><td class="n">${f1(al.v[i])}</td></tr>`).join('')+
-  `<tr><td><b>합계(35)</b></td><td class="n"><b>${f1(x.v.reduce((p,q)=>p+q,0))}</b></td><td class="n">${f1(al.v.reduce((p,q)=>p+q,0))}</td></tr></table></div><p class="sub">${HXS} 본부 · 팀 평균(검토용 점수표). ${HR?'직원별 7개 점수는 직원 표 번호 옆 돋보기에서 봅니다.':'직원 한 명의 점수는 이 파일에 없습니다.'}</p>`;$('hxm').showModal()});
+  A.map((a,i)=>`<tr><td>${esc(a)}</td><td class="n${x.v[i]>=3?' hi3':''}">${x.v[i]==null?NAH:f1(x.v[i])}</td><td class="n">${al.v[i]==null?NAH:f1(al.v[i])}</td></tr>`).join('')+
+  `<tr><td><b>합계(35)</b></td><td class="n"><b>${totH(x.v)}</b></td><td class="n">${totH(al.v)}</td></tr></table></div><p class="sub">${HXS} 본부 · 팀 평균(검토용 점수표). 빈칸은 0점으로 세지 않고 자료가 있는 사람만으로 평균을 냅니다. ${HR?'직원별 7개 점수는 직원 표 번호 옆 돋보기에서 봅니다.':'직원 한 명의 점수는 이 파일에 없습니다.'}</p>`;$('hxm').showModal()});
 function rHx(){if(!D.hx){$('hxw').innerHTML=`<p class="empty">기준 7개 × 0~5점 칠각형과 팀별 표 — ${HXE}</p>`;return}
  const A=D.hx.axes,al=hxAvg(0);
- const rows=D.hx.teams.filter(r=>r.t&&inD(r)),cell=v=>`<td class="n${v>=3?' hi3':''}">${f1(v)}</td>`;
+ const rows=D.hx.teams.filter(r=>r.t&&inD(r)),cell=(v,i,r)=>`<td class="n${v>=3?' hi3':''}">${v==null?NAH:f1(v)}${HR&&r&&r.m&&r.m[i]<r.n?` <span class="na">· ${r.m[i]}/${r.n}명</span>`:''}</td>`;
  if(!HX.modes.includes(HX.mode))HX.mode=HX.modes[0];
  $('hxw').innerHTML=`<div class="hxp"><div class="segs" role="group" aria-label="비교 단위">${HX.modes.map(m=>`<button class="seg" data-hxmode="${m}" aria-pressed="${m===HX.mode}">${HXN[m]}</button>`).join('')}</div>`+
   `<input class="hxq" id="hx-q" placeholder="${HR?'번호 · ':''}팀 · 본부 찾기" aria-label="비교할 대상 찾기" value="${esc(HX.q)}">`+
   `<div class="hxbar"><span class="sub" id="hx-n"></span><button class="btn" id="hx-clr">모두 빼기</button></div><div class="hx-list" id="hx-list"></div></div><div id="hx-ch"></div>`+
   `<div class="tbl hxt" style="display:block;grid-column:1/-1"><table><tr><th>본부</th><th>팀</th><th class="n">인원</th>${A.map(a=>`<th class="n">${esc(a)}</th>`).join('')}<th class="n">합계(35)</th></tr>`+
-  rows.map(r=>{const v=r.s.map(x=>x/r.n);return`<tr><td class="nw">${esc(r.d)}${zb('d:'+r.d,r.d)}</td><td class="nw">${esc(r.t)}${zb('t:'+r.d+'/'+r.t,r.t)}</td><td class="n">${r.n}</td>${v.map(cell).join('')}<td class="n"><b>${f1(v.reduce((p,q)=>p+q,0))}</b></td></tr>`}).join('')+
-  `<tr><td colspan="2"><b>회사 전체</b></td><td class="n">${al.n}</td>${al.v.map(cell).join('')}<td class="n"><b>${f1(al.v.reduce((p,q)=>p+q,0))}</b></td></tr></table></div>`;
+  rows.map(r=>`<tr><td class="nw">${esc(r.d)}${zb('d:'+r.d,r.d)}</td><td class="nw">${esc(r.t)}${zb('t:'+r.d+'/'+r.t,r.t)}</td><td class="n">${r.n}</td>${r.v.map((v,i)=>cell(v,i,r)).join('')}<td class="n"><b>${totH(r.v)}</b></td></tr>`).join('')+
+  `<tr><td colspan="2"><b>회사 전체</b></td><td class="n">${al.n}</td>${al.v.map((v,i)=>cell(v,i,al)).join('')}<td class="n"><b>${totH(al.v)}</b></td></tr></table></div>`+
+  `<p class="sub">빈칸(설문 미응답 등)은 0점으로 세지 않고 자료가 있는 사람만으로 평균을 냅니다.${HR?' 기준 옆 n/m명 = 자료가 있는 인원(HR용에만 표시).':''}</p>`;
  document.querySelectorAll('[data-hxmode]').forEach(b=>b.onclick=()=>{HX.mode=b.dataset.hxmode;document.querySelectorAll('[data-hxmode]').forEach(x=>x.setAttribute('aria-pressed',x===b));hxList()});
  $('hx-q').oninput=ev=>{HX.q=ev.target.value;hxList()};$('hx-clr').onclick=()=>{HX.sel=[];hxList();hxDraw()};hxList();hxDraw()}
 // 근거 점수 비교 — 시안 A: 개인(HR용) · 팀 평균 · 본부 평균 중 최대 6개를 겹쳐 본다. 점수는 그대로, 공통 필터는 목록만 거른다.
@@ -235,30 +253,30 @@ const HXC=['#b83227','#1f5fa8','#c7790a','#2e7d32','#7b3fa0','#0f766e'],HXN={p:'
 const HX={modes:(HR&&D.units.some(u=>u.x)?['p']:[]).concat(['t','d']),mode:'t',q:'',sel:[]};
 function hxItems(m,all){const okD=all?()=>true:inD;
  if(m==='p')return D.units.filter(u=>u.x&&(all||inS(u)&&gOn(u.g))).map(u=>({id:'p:'+u.id,label:u.id,sub:u.t+' · '+u.lv,g:u.g,v:u.x.map(x=>x[1])}));
- if(m==='t')return D.hx.teams.filter(r=>r.t&&okD(r)).map(r=>({id:'t:'+r.d+'/'+r.t,label:r.t,sub:r.d+' · '+r.n+'명',v:r.s.map(x=>x/r.n)}));
+ if(m==='t')return D.hx.teams.filter(r=>r.t&&okD(r)).map(r=>({id:'t:'+r.d+'/'+r.t,label:r.t,sub:r.d+' · '+r.n+'명',v:r.v}));
  return[...new Set(D.hx.teams.filter(okD).map(r=>r.d))].map(d=>{const x=avgOf('d:'+d);return{id:'d:'+d,label:d,sub:x.n+'명',v:x.v}})}
 function hxFind(id){return hxItems(id[0],1).find(x=>x.id===id)}
 function hxList(){const q=HX.q.trim(),it=hxItems(HX.mode).filter(x=>!q||(x.label+' '+x.sub).includes(q));
- $('hx-list').innerHTML=it.length?it.map(x=>{const j=HX.sel.indexOf(x.id);return`<button class="hx-it" data-hxid="${esc(x.id)}" aria-pressed="${j>=0}" style="--c:${j>=0?HXC[j]:'transparent'}"><i class="sw"></i>${x.g?`<span class="chip g-${{상:'hi',중:'mid',하:'lo'}[x.g]}">${x.g}</span>`:''}<b>${esc(x.label)}</b><span class="sub">${esc(x.sub)}</span><span class="t">${f1(x.v.reduce((p,q)=>p+q,0))}</span></button>`}).join(''):'<p class="empty">선택한 범위 · 찾는 말에 맞는 대상이 없습니다.</p>';
+ $('hx-list').innerHTML=it.length?it.map(x=>{const j=HX.sel.indexOf(x.id);return`<button class="hx-it" data-hxid="${esc(x.id)}" aria-pressed="${j>=0}" style="--c:${j>=0?HXC[j]:'transparent'}"><i class="sw"></i>${x.g?`<span class="chip g-${{상:'hi',중:'mid',하:'lo'}[x.g]}">${x.g}</span>`:''}<b>${esc(x.label)}</b><span class="sub">${esc(x.sub)}</span><span class="t">${f1(sm(x.v))}${cn(x.v)<x.v.length?'*':''}</span></button>`}).join(''):'<p class="empty">선택한 범위 · 찾는 말에 맞는 대상이 없습니다.</p>';
  $('hx-n').textContent=`${it.length}개 · 고른 것 ${HX.sel.length}/6`;
  document.querySelectorAll('.hx-it').forEach(b=>b.onclick=()=>{const id=b.dataset.hxid,j=HX.sel.indexOf(id);if(j>=0)HX.sel.splice(j,1);else if(HX.sel.length<6)HX.sel.push(id);else{$('hx-n').textContent='최대 6개까지 겹쳐 봅니다 — 하나를 빼고 고르세요.';return}hxList();hxDraw()})}
 function hxDraw(){const A=D.hx.axes,al=hxAvg(0),L=HX.sel.map((id,j)=>{const x=hxFind(id);return x&&{...x,c:HXC[j]}}).filter(Boolean);
  const sets=[[al.v,'회사 전체 평균',1],...L.map(x=>[x.v,x.label+(x.id[0]==='p'?'':' 평균'),0,x.c])];
  $('hx-ch').innerHTML=hept(sets)+(L.length?`<div class="tbl hxt" style="display:block"><table><tr><th>대상</th>${A.map(a=>`<th class="n">${esc(a)}</th>`).join('')}<th class="n">합계(35)</th></tr>`+
-  [...L,{label:'회사 전체 평균',v:al.v,c:'#8a939e',id:'all'}].map(x=>`<tr><td class="nw"><i class="sw" style="background:${x.c}"></i> ${esc(x.label)}${x.id[0]==='t'||x.id[0]==='d'?' 평균':''}</td>${x.v.map(v=>`<td class="n${v>=3?' hi3':''}">${f1(v)}</td>`).join('')}<td class="n"><b>${f1(x.v.reduce((p,q)=>p+q,0))}</b></td></tr>`).join('')+'</table></div>'
+  [...L,{label:'회사 전체 평균',v:al.v,c:'#8a939e',id:'all'}].map(x=>`<tr><td class="nw"><i class="sw" style="background:${x.c}"></i> ${esc(x.label)}${x.id[0]==='t'||x.id[0]==='d'?' 평균':''}</td>${x.v.map(v=>`<td class="n${v>=3?' hi3':''}">${v==null?NAH:f1(v)}</td>`).join('')}<td class="n"><b>${totH(x.v)}</b></td></tr>`).join('')+'</table></div>'
   :'<p class="sub">왼쪽 목록에서 고르면 회사 전체 평균 위에 겹쳐 그립니다(최대 6개). 점선 = 3점(A 방식에서 해당이 시작되는 구간).</p>')}
 function whyH(w){return'<div class="why">'+w.map(([k,v,p])=>`<span${p!=null?` data-tip="근거 점수 ${p}점 (0~5, 3점부터 해당)"`:''}><small>${esc(k)}</small><b>${esc(v)}</b>${p!=null?`<i class="pt${p>=3?' p3':''}">${p}점</i>`:''}</span>`).join('')+'</div>'}
 const pz=u=>`<button class="mg" data-pz="${esc(u.id)}" aria-label="${esc(u.id)} 근거 점수 보기" title="${esc(u.id)} 근거 점수">${ICON('zoom')}</button>`;
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-pz]');if(!b)return;ev.preventDefault();const u=D.units.find(x=>x.id===b.dataset.pz);if(!u)return;
  const A=D.meta.axes,sc={};if(u.x)A.forEach((a,i)=>sc[a]=u.x[i]);else u.w.forEach(([k,v,p])=>{if(p!=null)sc[k]=[v,p]});
- const tm=D.hx?avgOf('t:'+u.d+'/'+u.t):null,al=D.hx?hxAvg(0):null,got=Object.values(sc),tot=got.reduce((p,q)=>p+q[1],0),full=!!(u.x&&D.hx);
+ const tm=D.hx?avgOf('t:'+u.d+'/'+u.t):null,al=D.hx?hxAvg(0):null,got=Object.values(sc).filter(q=>q[1]!=null),tot=got.reduce((p,q)=>p+q[1],0),full=!!(u.x&&D.hx);
  $('hxm-h').textContent=u.id+' 근거 점수';
  $('hxm-b').innerHTML=`<p><span class="chip g-${{상:'hi',중:'mid',하:'lo'}[u.g]||'na'}">${u.g||'미분류'}</span> ${esc(u.t)} · ${esc(u.lv)} · 점수 A ${u.a}</p>`+
   `<div class="hxw" style="grid-template-columns:1fr">${full?'<div>'+hept([[tm.v,u.t+' 평균 ('+tm.n+'명)',1],[u.x.map(x=>x[1]),u.id,0]])+'</div>':''}<table class="hxt"><tr><th>기준</th><th>${u.x?'값':'주요 근거 값'}</th><th class="n">이 직원</th>${D.hx?'<th class="n">팀 평균</th><th class="n">회사 평균</th>':''}</tr>`+
-  A.map((a,i)=>{const x=sc[a];return`<tr><td>${esc(a)}</td><td>${x?esc(x[0]):'<span class="chip g-na">없음</span>'}</td><td class="n${x&&x[1]>=3?' hi3':''}">${x?x[1]+'점':'–'}</td>${D.hx?`<td class="n">${f1(tm.v[i])}</td><td class="n">${f1(al.v[i])}</td>`:''}</tr>`}).join('')+
-  (u.x?`<tr><td><b>합계(35)</b></td><td></td><td class="n"><b>${tot}</b></td>${D.hx?`<td class="n">${f1(tm.v.reduce((p,q)=>p+q,0))}</td><td class="n">${f1(al.v.reduce((p,q)=>p+q,0))}</td>`:''}</tr>`:'')+
+  A.map((a,i)=>{const x=sc[a];return`<tr><td>${esc(a)}</td><td>${x?esc(x[0]):'<span class="chip g-na">없음</span>'}</td><td class="n${x&&x[1]>=3?' hi3':''}">${x&&x[1]!=null?x[1]+'점':x?NAH:'–'}</td>${D.hx?`<td class="n">${fv(tm.v[i])}</td><td class="n">${fv(al.v[i])}</td>`:''}</tr>`}).join('')+
+  (u.x?`<tr><td><b>합계(35)</b></td><td></td><td class="n"><b>${tot}</b>${got.length<A.length?` <span class="na">${got.length}개 기준</span>`:''}</td>${D.hx?`<td class="n">${totH(tm.v)}</td><td class="n">${totH(al.v)}</td>`:''}</tr>`:'')+
   `</table></div><p class="sub">점수표: md/평가 주요 근거 점수기준표.md (검토용) — 0~5점, 3점 = A 방식에서 해당이 시작되는 구간. `+
-  (u.x?'결과 엑셀의 근거 값(기준 7개)으로 셈. 설문 미응답(NPS 빈칸)은 0점, 평가 없음은 2점입니다. 근거 점수는 면담 때 볼 참고이고 등급(점수 A)과 따로입니다.'
+  (u.x?'결과 엑셀의 근거 값(기준 7개)으로 셈. 빈칸(설문 미응답 · 평가 없음 등)은 점수를 매기지 않고 자료 없음으로 둡니다(0점 아님). 합계는 자료가 있는 기준만 더합니다. 근거 점수는 면담 때 볼 참고이고 등급(점수 A)과 따로입니다.'
       :`주요 근거(최대 3개)에 나온 기준만 점수가 있고, 나머지는 '없음'으로 둡니다. ${got.length?'이 직원 주요 근거 점수 합 '+tot+'점('+got.length+'개).':''} 7개 모두 보려면 최신 hr-risk로 결과를 다시 만드세요(근거 값 시트).`)+`</p>`;$('hxm').showModal()});
 function rEmp(){if(!HR)return;const q=($('q').value||'').trim(),rows=D.units.filter(u=>inS(u)&&gOn(u.g)&&(!q||(u.d+' '+u.t+' '+u.w.map(x=>x.join(' ')).join(' ')).includes(q)));$('shown').textContent=rows.length;
  const g2=g=>`<span class="chip g-${{상:'hi',중:'mid',하:'lo'}[g]||'na'}">${g||'미분류'}</span>`;
@@ -327,7 +345,7 @@ def _settings(d):
             '<p class="sub">이 브라우저에만 저장됩니다(서버 · 파일에 안 남음). <span class="saved">저장됨</span></p></div>')
     priv = (f'<div class="card"><h3>{ic("status", 16)}개인정보 · 공유 범위 {chip("고정", "na")}</h3><p class="sub">규칙이라 화면에서 바꿀 수 없습니다.</p><ul>'
             '<li>사번 · 이름 · 생년월일 · 거주지는 두 화면 모두 없음</li><li>공유용: 직원 행 · 번호 · 메모 없음, 본부 · 팀 요약만</li>'
-            f'<li>{m["small"]}명 미만 팀은 등급 인원을 가림 · 필터로 좁힌 범위가 {m["small"]}명 미만이면 분포 그림을 가림(공유용)</li><li>설문 미응답(NPS 빈칸)은 근거 점수 0점</li></ul></div>')
+            f'<li>{m["small"]}명 미만 팀은 등급 인원을 가림 · 필터로 좁힌 범위가 {m["small"]}명 미만이면 분포 그림을 가림(공유용)</li><li>빈칸(설문 미응답 포함)은 근거 점수를 매기지 않고 자료 없음으로 표시 · 평균은 자료가 있는 사람만으로 냄(0점으로 채우지 않음)</li></ul></div>')
     data = (f'<div class="card"><h3>{ic("doc", 16)}데이터</h3><ul><li>기준일 {e(m["asof"])} · 예측 대상 {e(m["target"])}</li><li>결과 파일 {e(m["file"])}</li>'
             f'<li>직원 {m["n"]}명 · {m["teams"]}개 팀</li><li>원본 인사 데이터 {"사용(근거 점수 · 본부 · 팀 단위)" if m["src"] else "없음 — 근거 점수 칸은 안내만"}</li><li>점수는 퇴사 확률이 아니라 HR이 먼저 확인할 순서</li></ul></div>')
     memo = (f'<div class="card wide"><h3>{ic("memo", 16)}HR 메모 {chip("이 PC 브라우저에만 저장됨", "line")}</h3><p class="sub" id="memo-n"></p>'
