@@ -117,7 +117,7 @@ function writeF(){const p=[];if(F.d)p.push('d:'+F.d);if(F.t)p.push('t:'+F.t);if(
  history.replaceState(null,'',p.length?'#f='+encodeURIComponent(p.join(';')):location.pathname+location.search)}
 const inD=x=>(!F.d||x.d===F.d)&&(!F.t||x.t===F.t);const inS=u=>inD(u)&&(!HR||!F.l||u.lv===F.l);const gOn=g=>g?F.g.includes(g):F.g==='상중하';
 function agg(){const a={n:0,u:0,c:{상:0,중:0,하:0},h:{상:Array(8).fill(0),중:Array(8).fill(0),하:Array(8).fill(0)},dr:{}};
- D.units.forEach(u=>{if(!inS(u))return;if(HR){a.n++;if(!G.includes(u.g)){a.u++;return}a.c[u.g]++;a.h[u.g][Math.min(Math.max(u.a,0),7)]++;if(u.g==='상')u.dk.forEach(k=>a.dr[k]=(a.dr[k]||0)+1)}
+ D.units.forEach(u=>{if(!inS(u))return;if(HR){a.n++;if(!G.includes(u.g)){a.u++;return}a.c[u.g]++;if(u.a!=null)a.h[u.g][Math.min(Math.max(u.a,0),7)]++;if(u.g==='상')u.dk.forEach(k=>a.dr[k]=(a.dr[k]||0)+1)}
   else{a.n+=u.n;a.u+=u.u||0;G.forEach(g=>{a.c[g]+=u.c[g];u.h[g].forEach((v,i)=>a.h[g][i]+=v)});for(const k in u.dr)a.dr[k]=(a.dr[k]||0)+u.dr[k]}});
  a.sel=G.filter(gOn).reduce((s,g)=>s+a.c[g],0)+(gOn('')?a.u:0);return a}
 // 미분류(빈 등급) 읽는 법 — 빈 등급이 1명 이상일 때만 미분류를 보인다. 등급이 매겨진 인원이 0명이면 비율을 0%로 두지 않고 '–'와 아래 문구를 적는다(0%만 보이면 위험이 없다고 읽히기 때문).
@@ -271,7 +271,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.clos
  const A=D.meta.axes,sc={};if(u.x)A.forEach((a,i)=>sc[a]=u.x[i]);else u.w.forEach(([k,v,p])=>{if(p!=null)sc[k]=[v,p]});
  const tm=D.hx?avgOf('t:'+u.d+'/'+u.t):null,al=D.hx?hxAvg(0):null,got=Object.values(sc).filter(q=>q[1]!=null),tot=got.reduce((p,q)=>p+q[1],0),full=!!(u.x&&D.hx);
  $('hxm-h').textContent=u.id+' 근거 점수';
- $('hxm-b').innerHTML=`<p><span class="chip g-${{상:'hi',중:'mid',하:'lo'}[u.g]||'na'}">${u.g||'미분류'}</span> ${esc(u.t)} · ${esc(u.lv)} · 점수 A ${u.a}</p>`+
+ $('hxm-b').innerHTML=`<p><span class="chip g-${{상:'hi',중:'mid',하:'lo'}[u.g]||'na'}">${u.g||'미분류'}</span> ${esc(u.t)} · ${esc(u.lv)} · 점수 A ${u.a??NAH}</p>`+
   `<div class="hxw" style="grid-template-columns:1fr">${full?'<div>'+hept([[tm.v,u.t+' 평균 ('+tm.n+'명)',1],[u.x.map(x=>x[1]),u.id,0]])+'</div>':''}<table class="hxt"><tr><th>기준</th><th>${u.x?'값':'주요 근거 값'}</th><th class="n">이 직원</th>${D.hx?'<th class="n">팀 평균</th><th class="n">회사 평균</th>':''}</tr>`+
   A.map((a,i)=>{const x=sc[a];return`<tr><td>${esc(a)}</td><td>${x?esc(x[0]):'<span class="chip g-na">없음</span>'}</td><td class="n${x&&x[1]>=3?' hi3':''}">${x&&x[1]!=null?x[1]+'점':x?NAH:'–'}</td>${D.hx?`<td class="n">${fv(tm.v[i])}</td><td class="n">${fv(al.v[i])}</td>`:''}</tr>`}).join('')+
   (u.x?`<tr><td><b>합계(35)</b></td><td></td><td class="n"><b>${tot}</b>${got.length<A.length?` <span class="na">${got.length}개 기준</span>`:''}</td>${D.hx?`<td class="n">${totH(tm.v)}</td><td class="n">${totH(al.v)}</td>`:''}</tr>`:'')+
@@ -281,8 +281,8 @@ document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.clos
 function rEmp(){if(!HR)return;const q=($('q').value||'').trim(),rows=D.units.filter(u=>inS(u)&&gOn(u.g)&&(!q||(u.d+' '+u.t+' '+u.w.map(x=>x.join(' ')).join(' ')).includes(q)));$('shown').textContent=rows.length;
  const g2=g=>`<span class="chip g-${{상:'hi',중:'mid',하:'lo'}[g]||'na'}">${g||'미분류'}</span>`;
  $('empt').innerHTML='<tr><th>번호</th><th>팀</th><th>직급</th><th>등급</th><th class="n">점수 A</th><th class="n">점수 C</th><th>주요 근거</th><th>조치 방향</th><th>메모</th></tr>'+rows.map(u=>
-  `<tr><td class="nw">${esc(u.id)}${pz(u)}</td><td class="nw">${esc(u.t)}<div class="sub">${esc(u.d)}</div></td><td class="nw">${esc(u.lv)}</td><td>${g2(u.g)}${u.st&&u.st!=='재직'?' <span class="chip g-na">'+esc(u.st)+'</span>':''}</td><td class="n">${u.a}</td><td class="n">${esc(u.c)}</td><td>${whyH(u.w)}</td><td class="act">${esc(u.act)}</td><td>${mbtn(u.id,u.id)}</td></tr>`).join('');
- $('empc').innerHTML=rows.map(u=>`<details class="ecard"><summary>${g2(u.g)}<b>${esc(u.id)}</b>${pz(u)}${mbtn(u.id,u.id)}<span class="sub">${esc(u.t)} · ${esc(u.lv)}</span><span class="sc num">A ${u.a}</span>${ICON('down')}</summary><div class="sub">근거</div>${whyH(u.w)}<p><span class="sub">조치</span> ${esc(u.act)}</p></details>`).join('')}
+  `<tr><td class="nw">${esc(u.id)}${pz(u)}</td><td class="nw">${esc(u.t)}<div class="sub">${esc(u.d)}</div></td><td class="nw">${esc(u.lv)}</td><td>${g2(u.g)}${u.st&&u.st!=='재직'?' <span class="chip g-na">'+esc(u.st)+'</span>':''}</td><td class="n">${u.a??NAH}</td><td class="n">${esc(u.c)}</td><td>${whyH(u.w)}</td><td class="act">${esc(u.act)}</td><td>${mbtn(u.id,u.id)}</td></tr>`).join('');
+ $('empc').innerHTML=rows.map(u=>`<details class="ecard"><summary>${g2(u.g)}<b>${esc(u.id)}</b>${pz(u)}${mbtn(u.id,u.id)}<span class="sub">${esc(u.t)} · ${esc(u.lv)}</span><span class="sc num">A ${u.a??'–'}</span>${ICON('down')}</summary><div class="sub">근거</div>${whyH(u.w)}<p><span class="sub">조치</span> ${esc(u.act)}</p></details>`).join('')}
 // ---- 필터 줄 ----
 function rFilter(){const ds=$('f-d'),ts=$('f-t');ds.innerHTML='<option value="">전체 본부</option>'+DIVS.map(d=>`<option${d===F.d?' selected':''}>${esc(d)}</option>`).join('');
  ts.innerHTML='<option value="">전체 팀</option>'+TEAMS.filter(x=>!F.d||x.d===F.d).map(x=>`<option${x.t===F.t?' selected':''}>${esc(x.t)}</option>`).join('');

@@ -176,7 +176,7 @@ def build(R, hr, origin=None):
                     'c': None if hide else {x: int(o[x] or 0) for x in GRADES}})
     if hr:
         units = [{'id': r['번호'], 'd': r['본부'], 't': r['팀'], 'lv': str(r['직급']), 'st': str(r['상태']), 'g': r[g] if _grade(r[g]) else '',
-                  'a': int(r[a]) if str(r[a]).strip() != '' else 0, 'c': r[c], 'w': _why(r['주요 근거']), 'act': r['조치 방향']} for r in R['emp']]
+                  'a': int(r[a]) if str(r[a]).strip() != '' else None, 'c': r[c], 'w': _why(r['주요 근거']), 'act': r['조치 방향']} for r in R['emp']]
         for u in units:
             u['dk'] = [x[0] for x in u['w']]
             for x in u['w']: x.append(why_score(x[0], x[1]))
@@ -188,7 +188,9 @@ def build(R, hr, origin=None):
             k = (r['본부'], r['팀']); key = (k[0], None) if k in small else k
             u = grp.setdefault(key, {'d': key[0], 't': key[1], 'n': 0, 'u': 0, 'c': {x: 0 for x in GRADES}, 'h': {x: [0] * 8 for x in GRADES}, 'dr': {}})
             u['n'] += 1  # 빈 등급도 전체 인원에 넣고 미분류('u')로 센다 — 상 · 중 · 하 칸과 그림에는 넣지 않는다
-            if _grade(r[g]): u['c'][r[g]] += 1; u['h'][r[g]][min(max(int(r[a] or 0), 0), 7)] += 1
+            if _grade(r[g]):
+                u['c'][r[g]] += 1
+                if str(r[a]).strip() != '': u['h'][r[g]][min(max(int(r[a]), 0), 7)] += 1  # 빈 점수는 0점 칸에 넣지 않음
             else: u['u'] += 1
             if r[g] == '상':
                 for nm, _ in _why(r['주요 근거']): u['dr'][nm] = u['dr'].get(nm, 0) + 1
