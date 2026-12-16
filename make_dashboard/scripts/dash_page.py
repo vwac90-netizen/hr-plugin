@@ -38,6 +38,8 @@ button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer}.b
 .chip{display:inline-block;padding:0 7px;border-radius:3px;font-size:12px;font-weight:700;line-height:20px;color:#fff;white-space:nowrap}.g-hi{background:var(--hi)}.g-mid{background:var(--mid)}.g-lo{background:var(--lo)}
 .g-na{background:#eef0f3;color:var(--sub);font-weight:400}.k-note{grid-column:1/-1;margin:0}.na{color:var(--sub);font-size:11px;font-weight:400;white-space:nowrap}.g-line{background:#fff;color:var(--sub);border:1px solid var(--line);font-weight:400;line-height:18px}
 .st{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;padding:2px 10px;border-radius:3px;white-space:nowrap}.st.ok{background:#e6f4ea;color:var(--ok)}.st.warn{background:#fdecea;color:var(--warn)}
+button.st{border:0;cursor:pointer;font-family:inherit}button.st:hover{filter:brightness(.96)}button.st:focus-visible{outline:2px solid var(--focus);outline-offset:2px}.st.na{background:#eef0f3;color:var(--sub)}.st .vfm{font-weight:500;font-size:12px;opacity:.8;border-left:1px solid currentColor;padding-left:6px;margin-left:2px}
+#vf{max-width:720px}#vf .lead{margin:0 0 10px;font-size:14px}#vf h4{margin:16px 0 6px;font-size:13px}#vf td.ok{color:var(--ok);font-weight:700}#vf td.ng{color:var(--warn);font-weight:700}.vbar{position:relative;display:inline-block;width:110px;height:8px;background:var(--line);border-radius:2px;vertical-align:middle;margin-right:8px}.vbar i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--sub)}.vbar i.g-hi{background:var(--hi)}.vbar i.g-mid{background:var(--mid)}.vbar i.g-lo{background:var(--lo)}.vbar b{position:absolute;top:-4px;bottom:-4px;border-left:1.5px dashed var(--ink)}.vbar b.x2{border-left-style:dotted}#vf .vtbl{overflow-x:auto}#vf .vtbl th,#vf .vtbl td{white-space:nowrap}@media(max-width:600px){#vf .vbar{width:56px}}#vf tr.tot td{font-weight:700}
 table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{position:sticky;top:0;background:#f8f9fa;font-weight:700;color:var(--sub);font-size:12px;z-index:1}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .num{font-variant-numeric:tabular-nums}.rules p{margin:4px 0;font-size:12px;color:var(--sub)}
@@ -315,6 +317,7 @@ if(HR){const dlg=$('memo'),ta=$('memo-t');let cur=null;
   document.querySelectorAll('[data-set]').forEach(b=>{const[k,v]=b.dataset.set.split(':');b.setAttribute('aria-pressed',(SET[k]||b.closest('.opt').dataset.def)===v)})};
  document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{const[k,v]=b.dataset.set.split(':');SET[k]=v;save();paint();if(k==='grade'){F.g=v;render()}});paint()})();
 $('hxm').querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$('hxm').close());
+const vf=$('vf');if(vf){document.querySelectorAll('[data-open-vf]').forEach(b=>b.onclick=()=>vf.showModal());vf.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>vf.close())}
 const sw=$('sw');if(sw){document.querySelectorAll('[data-open-sw]').forEach(b=>b.onclick=()=>sw.showModal());sw.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>sw.close());
  const go=$('go');if(go)go.onclick=()=>{$('cmd').hidden=false;$('cp').hidden=false};const cp=$('cp');if(cp)cp.onclick=ev=>{navigator.clipboard&&navigator.clipboard.writeText($('cmd').textContent);ev.currentTarget.lastChild.textContent=' 복사됨'};
  if(D.switch)setTimeout(()=>sw.showModal(),300)}
@@ -373,10 +376,63 @@ def _switch(d):
             f'<div class="dlg-b">{body}</div><div class="dlg-f">{foot}</div></dialog>')
 
 
+def _num(x):
+    try: return float(x)
+    except (TypeError, ValueError): return None
+
+
+def _verify(d):
+    """배지 '검증 통과'의 근거 — 결과 엑셀 '검증' 시트 숫자 그대로(다시 계산하지 않음). 공유용은 비율 · 배수만."""
+    m = d['meta']; v = m['vf']; hr = v['hr']; rows = v['rows']
+    pct = lambda x: '–' if _num(x) is None else f'{_num(x) * 100:.1f}%'
+    base = next((_num(rt) / _num(x) for _, _, _, rt, x in rows if _num(rt) is not None and _num(x)), None)
+    if m['nolabel'] or not rows:
+        body = ('<p class="lead">이번 데이터에는 지난 퇴사 기록(퇴사라벨)이 없어 등급이 실제 퇴사를 잘 가르는지 <b>맞춰 보지 못했습니다(검증 생략)</b>.</p>'
+                '<p class="sub">라벨이 있는 지난 파일로 hr-risk를 다시 돌리거나(--train), 90일 뒤 실제 퇴사 여부를 붙여 다시 실행하면 검증됩니다.</p>')
+    else:
+        top = max([_num(r[3]) or 0 for r in rows] + [2 * base if base else 0]) * 1.1 or 1
+        mark = (f'<b style="left:{base / top * 100:.1f}%"></b><b class="x2" style="left:{2 * base / top * 100:.1f}%"></b>' if base else '')
+        def judge(g, x):
+            x = _num(x)
+            if x is None or g == '중': return '<td>–</td><td>–</td>'
+            okv = x >= 2 if g == '상' else x <= 1
+            return f'<td>{"평균의 2배 이상" if g == "상" else "평균 이하"}</td><td class="{"ok" if okv else "ng"}">{"✓ 통과" if okv else "✗ 미달"}</td>'
+        trs = ''.join(
+            f'<tr><td>{chip(g)}</td>' + (f'<td class="n">{e(n)}명</td><td class="n">{e(k)}명</td>' if hr else '')
+            + f'<td class="nw"><span class="vbar"><i class="g-{ {"상": "hi", "중": "mid", "하": "lo"}[g]}" style="width:{(_num(rt) or 0) / top * 100:.1f}%"></i>{mark}</span><span class="num">{pct(rt)}</span></td>'
+            f'<td class="n">{"–" if _num(x) is None else f"{_num(x):.2f}배"}</td>{judge(g, x)}</tr>' for g, n, k, rt, x in rows)
+        if hr:
+            tn = sum(int(_num(r[1]) or 0) for r in rows); tk = sum(int(_num(r[2]) or 0) for r in rows)
+            trs += f'<tr class="tot"><td>전체</td><td class="n">{tn}명</td><td class="n">{tk}명</td><td class="nw"><span class="num">{pct(tk / tn if tn else None)}</span></td><td class="n">1.00배</td><td colspan="2">기준선(평균)</td></tr>'
+        else:
+            trs += f'<tr class="tot"><td>전체 평균</td><td class="nw"><span class="num">{pct(base)}</span></td><td class="n">1.00배</td><td colspan="2">기준선</td></tr>'
+        head = '<tr><th>등급</th>' + ('<th class="n">인원</th><th class="n">실제 퇴사</th>' if hr else '') + '<th>퇴사 비율</th><th class="n">평균 대비</th><th>통과 기준</th><th>판정</th></tr>'
+        rel = ('상대' in v['eval']) or ('부서별' in v['ratio'])
+        body = (f'<p class="lead"><b>검증 = 지난 퇴사 기록(퇴사라벨)으로 이번 등급을 맞춰 본 결과</b>입니다. \'상\'에서 실제로 더 많이 떠났고 \'하\'에서 덜 떠났으면 등급이 순서를 잘 가른 것입니다. '
+                f'이번 달 개인의 퇴사 확률이 아닙니다.</p>'
+                f'<div class="vtbl"><table>{head}{trs}</table></div>'
+                f'<p class="sub">막대: 퇴사 비율 · 점선 = 전체 평균 {pct(base)} · 점점선 = 평균의 2배 {pct(2 * base if base else None)}. 통과 기준: {e(v["rule"] or "상 ≥ 평균 × 2 · 하 ≤ 평균")}. {e(v["title"])}.</p>'
+                + (f'<p class="warnline">이 결과는 {e(v["eval"] or "상대평가")}{" · " + e(v["ratio"]) if "부서별" in v["ratio"] else ""}입니다. 판정은 최종 등급으로 했고, 위 표는 등급 방식 {e(m["method"])}의 점수 등급이라 숫자가 다를 수 있습니다.{" 판정: " + e(m["fail"]) if m["fail"] else ""}</p>' if rel else ''))
+    meta = v['meta']
+    info = ' · '.join(f'{k} {e(meta[k])}' for k in ('고른 대상', '라벨 출처', '관측 기간', '휴직자') if meta.get(k) not in (None, ''))
+    body += f'<h4>함께 확인한 것</h4><ul class="sub">' + (f'<li>{info}</li>' if info else '')
+    if v['time']:
+        cut = [t for t in v['time'] if _num(t[1]) and not str(t[2]).startswith('안 씀')]
+        body += f'<li>미래 정보 제외: 기준일 뒤 행이 있던 시트 {len(cut)}개(' + ', '.join(f'{e(t[0])} {int(_num(t[1]))}행' for t in cut) + ') — 점수 계산에서 뺐습니다. 퇴사라벨은 점수에 쓰지 않고 이 점검에만 씁니다.</li>'
+    if hr: body += '<li>방식 A · B · C 비교는 아래 \'설정\'의 점수 방식 표에 있습니다.</li>'
+    else: body += '<li>공유용이라 등급별 인원 · 퇴사 수는 넣지 않았습니다.</li>'
+    if v['limit']: body += f'<li>한계: {e(v["limit"])}</li>'
+    body += '</ul><p class="sub">값은 결과 엑셀 \'검증\' 시트 그대로입니다. 대시보드에서 다시 계산하지 않습니다.</p>'
+    return (f'<dialog id="vf" aria-labelledby="vf-h"><div class="dlg-h"><h3 id="vf-h">검증 근거</h3><button class="btn icon" data-close aria-label="닫기">{ic("close")}</button></div>'
+            f'<div class="dlg-b">{body}</div><div class="dlg-f"><button class="btn" data-close>닫기</button></div></dialog>')
+
+
 def render(d):
     m, hr = d['meta'], d['meta']['hr']
     kind = 'HR 담당자 전용' if hr else '공유용 · 부서 요약'
-    st = f'<span class="st {"ok" if m["ok"] else "warn"}">{ic("status" if m["ok"] else "warn", 14)}{"검증 통과" if m["ok"] else "검증 미통과"}</span>' + (f' <span class="sub">{e(m["fail"])}</span>' if m['fail'] else '')
+    cls, lab = ('na', '검증 생략') if m['nolabel'] else (('ok', '검증 통과') if m['ok'] else ('warn', '검증 미통과'))
+    st = (f'<button class="st {cls}" data-open-vf aria-haspopup="dialog" title="무엇을 검증했는지 숫자로 보기">{ic("status" if cls == "ok" else "warn", 14)}{lab}<span class="vfm">근거 보기</span></button>'
+          + (f' <span class="sub">{e(m["fail"])}</span>' if m['fail'] else ''))
     tabs = [('s-dash', 'grid', '대시보드'), ('s-kpi', 'people', '인원'), ('s-div', 'chart', '본부'), ('s-org', 'org', '조직'), ('s-why', 'hepta', '평가점수 그래프')] + ([('s-emp', 'list', '직원')] if hr else [])
     nav = ''.join(f'<button class="nav" data-go="{i}">{ic(n)}{t}</button>' for i, n, t in tabs)
     acts = ''
@@ -411,7 +467,7 @@ def render(d):
              f'<button class="btn icon totop" data-go="top" aria-label="맨 위로">{ic("up")}</button>'
              f'<nav class="mnav" style="--n:{len(tabs)}">' + ''.join(f'<button data-go="{i}">{ic(n, 20)}{t}</button>' for i, n, t in tabs) + '</nav><div id="tip" role="tooltip"></div>'
              + f'<template id="ic-memo">{ic("memo", 14)}</template><template id="ic-down">{ic("down", 16)}</template><template id="ic-zoom">{ic("zoom", 14)}</template>'
-             + f'<dialog id="hxm" aria-labelledby="hxm-h"><div class="dlg-h"><h3 id="hxm-h">근거 점수</h3><button class="btn icon" data-close aria-label="닫기">{ic("close")}</button></div><div class="dlg-b" id="hxm-b"></div></dialog>')
+             + f'{_verify(d)}<dialog id="hxm" aria-labelledby="hxm-h"><div class="dlg-h"><h3 id="hxm-h">근거 점수</h3><button class="btn icon" data-close aria-label="닫기">{ic("close")}</button></div><div class="dlg-b" id="hxm-b"></div></dialog>')
     if hr:
         body += _switch(d)
         body += (f'<dialog id="memo" aria-labelledby="memo-h"><div class="dlg-h"><h3 id="memo-h">메모</h3><button class="btn icon" data-close aria-label="닫기">{ic("close")}</button></div>'

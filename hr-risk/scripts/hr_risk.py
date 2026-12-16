@@ -369,7 +369,7 @@ def cross_val(fl, Xm, y, names, n_hi, n_mid, reps=10, folds=5):
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL_DIR = os.path.dirname(HERE)
 DEFAULT_SETTINGS = {'예측 기간': '90일', '퇴사 유형': '자발', '휴직자': '포함', '기준 운영': '고정', '방식 전환': '묻기', '등급 방식': 'A',
-                    '보관': 1, '결과 폴더': '결과', '평가 방식': '절대', '상 비율': 0.15, '중 비율': 0.30, '상대 범위': '부서', '비율 설정': '전체', '절대평가 인원 기준': 5, '등급 문턱 상': 3, '등급 문턱 중': 2, '끈 기준': [], '조직 문턱 상': 0.25, '조직 문턱 중': 0.10}
+                    '보관': 1, '결과 폴더': '결과', '평가 방식': '절대', '상 비율': 0.15, '중 비율': 0.30, '상대 범위': '부서', '비율 설정': '전체', '절대평가 인원 기준': 5, '등급 문턱 상': 3, '등급 문턱 중': 2, '끈 기준': [], '조직 문턱 상': 0.25, '조직 문턱 중': 0.10, '퇴사라벨': '씀'}
 DEFAULT_SHARE = {'HR 담당자': '전체', '본부장': '조치 방향만', '팀장': '자기 팀 조치 방향만'}
 
 def load_json(path, default):
@@ -391,7 +391,7 @@ def main():
     import json, shutil
     ap = argparse.ArgumentParser()
     ap.add_argument('--input', required=True); ap.add_argument('--asof', required=True)
-    for o in ('period', 'type', 'leave', 'criteria', 'switch', 'method', 'root', 'off', 'train', 'prev', 'settings', 'share', 'criteria-file'): ap.add_argument('--' + o)
+    for o in ('period', 'type', 'leave', 'criteria', 'switch', 'method', 'root', 'off', 'train', 'labels', 'prev', 'settings', 'share', 'criteria-file'): ap.add_argument('--' + o)
     ap.add_argument('--eval'); ap.add_argument('--scope'); ap.add_argument('--hi-ratio', type=float); ap.add_argument('--mid-ratio', type=float); ap.add_argument('--small-team', type=int); ap.add_argument('--ratio-mode')
     ap.add_argument('--keep', type=int); ap.add_argument('--hi', type=int); ap.add_argument('--mid', type=int)
     ap.add_argument('--org-hi', type=float); ap.add_argument('--org-mid', type=float)
@@ -407,6 +407,9 @@ def main():
     if not (0 < r_hi < 1 and 0 <= r_mid < 1 and r_hi + r_mid <= 1): sys.exit(f'상 비율 · 중 비율은 0~1, 합이 1 이하 (지금 {r_hi} · {r_mid})')
     hi, mid = pick(a.hi, '등급 문턱 상'), pick(a.mid, '등급 문턱 중')
     org_hi, org_mid = pick(a.org_hi, '조직 문턱 상'), pick(a.org_mid, '조직 문턱 중')
+    labmode = str(pick(a.labels, '퇴사라벨')).replace(' ', '')
+    if labmode not in ('씀', '안씀'): sys.exit(f'퇴사라벨은 씀 · 안 씀 중 하나 (지금 {labmode})')
+    lab_off = labmode == '안씀'
     off = {s.strip() for s in (a.off.split(',') if a.off is not None else S['끈 기준']) if s.strip()}
     for nm, v, ok in (('예측 기간', period, list(PERIODS) + ['기간비교']), ('퇴사 유형', kind, ['자발', '전체']), ('휴직자', leave, ['포함', '제외']),
                       ('기준 운영', cmode, ['고정', '분기검토', '분기 검토', '자동']), ('방식 전환', smode, ['묻기', '자동', '끔']),
@@ -422,6 +425,9 @@ def main():
     meta = {r.get('항목'): r.get('내용') for r in X.get('개요', [])}
     if meta.get('기준일') and str(meta['기준일'])[:10] != a.asof:
         sys.exit(f"기준일이 다릅니다: 입력 {a.asof} · 개요 시트 {meta['기준일']} — 확인 후 다시 실행")
+    # 퇴사라벨 끔: 기준일 뒤 기록(퇴사라벨)을 읽지 않는다 — B · C 학습 · 상관 · 검증을 모두 생략하고 A 등급만 낸다
+    lab_rows = len(X.pop('퇴사라벨', None) or []) if lab_off else 0
+    if lab_off and a.train: print('퇴사라벨 끔 — --train(지난 데이터 라벨)도 쓰지 않습니다'); a.train = None
 
     check = [['시트', '행 수', '직원 수', 'employee_id 중복', '빈 칸 수']]
     for s, rows in X.items():
@@ -609,7 +615,7 @@ def main():
     strong.sort(reverse=True)
 
     # 검증 시트
-    val_rows = [['항목', '값'], ['고른 대상', target], ['라벨 출처', src_note if Ty else '라벨 없음 — B · C 점수와 등급 점검 생략'],
+    val_rows = [['항목', '값'], ['고른 대상', target], ['라벨 출처', src_note if Ty else ('라벨 없음 — 퇴사라벨 끔(설정), B · C 점수 · 상관 · 등급 점검 생략' if lab_off else '라벨 없음 — B · C 점수와 등급 점검 생략')],
                 ['관측 기간', f'{obs}일' if obs is not None else '알 수 없음'], ['휴직자', f"{leave} ({len(on_leave)}명)"]]
     if note_obs: val_rows.append(['관측', note_obs])
     if y_in:
@@ -643,6 +649,7 @@ def main():
             dd = [todate(r.get(col)) for r in rows_]
             after = sum(1 for d in dd if d and d > asof); none_ = sum(1 for d in dd if d is None)
         val_rows.append([sh, col, len(rows_), after, none_, use + (' — 뒤 행 · 날짜 없음 행은 제외함' if use == '씀' and (after or none_) else '')])
+    if lab_off: val_rows.append(['퇴사라벨', 'left_date', lab_rows, '', '', '안 읽음 — 퇴사라벨 끔'])
     val_rows += [['v_employees_current', '(기준일 스냅숏)', len(X['v_employees_current']), '', '', '근속은 입사일로 다시 셈 · 평가는 기준일 전 확정분 우선(기준일 뒤 확정 평가는 안 씀)']]
     val_rows += [['[한계]'], ['한계', '합성 데이터일 수 있음 · 퇴사자 수가 적으면 비율이 크게 흔들림 · 관계가 있다고 원인은 아님']]
     val_rows += [[], ['[데이터 점검]']] + check
@@ -660,7 +667,7 @@ def main():
         extra = [('기간 비교', cmp_rows, [8, 6, 10, 9, 9, 9, 9, 28, 22])]
 
     crit_rows = [['항목', '지금 값', '기본값'], ['예측 대상', target, '90일-자발'], ['등급 방식', used + (' (자동 전환)' if used != method else ''), 'A'],
-                 ['방식 전환', smode, '묻기'], ['휴직자', leave, '포함'], ['기준 운영', cmode + (f' — {crit_note}' if crit_note else ''), '고정'],
+                 ['방식 전환', smode, '묻기'], ['휴직자', leave, '포함'], ['퇴사라벨', '안 씀' if lab_off else '씀', '씀'], ['기준 운영', cmode + (f' — {crit_note}' if crit_note else ''), '고정'],
                  ['비율 설정', rmode + (f' — 부서 {len(DEPT)}곳 따로: ' + ', '.join(DEPT) if DEPT else (f' — {dept_note}' if dept_note else ' (모든 부서 같은 비율)')), '전체'], ['평가 방식', evm + (f' · {scope} 순위 · 상 {r_hi:.0%} · 중 {r_mid:.0%}' + (f' · {small_n}명 이하 부서는 절대' if scope == '부서' else '') if evm == '상대' else ' (점수 문턱)'), '절대'], ['등급 문턱(A, 절대평가)', f'상 {hi}점↑ · 중 {mid}점↑', '상 3 · 중 2'], ['끈 기준', ', '.join(sorted(off)) or '없음', '없음'],
                  ['조직 등급 문턱', f'{org_hi:.0%} · {org_mid:.0%}', '25% · 10%'], ['보관', {1: '1 월별 보관', 2: '2 결과 계속 · 대응표 즉시 삭제', 3: '3 보관 안 함'}[keep], '1'],
                  ['기준일', a.asof, ''], ['원본', os.path.basename(a.input), ''], ['만든 날', dt.date.today().isoformat(), ''],
@@ -673,7 +680,7 @@ def main():
                   ['B · C 등급', 'A의 상 · 중 인원만큼 점수 높은 순'], [], ['쓰지 않은 컬럼', EXCLUDED]]
 
     # 상태 시트(첫 시트)
-    badge = '✅ 검증 통과' if status_ok else ('⚠ 검증 미통과' if y_in else '— 라벨 없음(검증 생략)')
+    badge = '✅ 검증 통과' if status_ok else ('⚠ 검증 미통과' if y_in else ('— 라벨 없음(퇴사라벨 끔 · 검증 생략)' if lab_off else '— 라벨 없음(검증 생략)'))
     state_rows = [['상태', badge], ['못 넘은 기준', fail_msg or ''], ['등급 방식', used], ['예측 대상', target], ['점수의 뜻', SCORE_NOTE], ['유지 우선순위', RETAIN_NOTE]]
     if suggest and smode == '묻기':
         state_rows += [['방식 전환 제안', f"{suggest}로 바꾸면 통과 (AUC {verdict[suggest]['auc']:.2f}, '상' 퇴사 비율 {verdict[suggest]['상']:.0%})"],
@@ -784,7 +791,7 @@ def main():
         g = [k for k in keys if tier[k] == '상']; base = sum(y_in[k] for k in keys) / len(keys); rr = sum(y_in[k] for k in g) / len(g) if g else 0
         lines.append(f"3. 지난 정답과 비교하면 '상'의 실제 퇴사 비율은 {rr:.0%}로 전체 평균 {base:.0%}의 {rr/base if base else 0:.1f}배" + (' · AUC ' + ' / '.join(f"{m} {v['auc']:.2f}" for m, v in verdict.items() if v['auc'] is not None) + '.' if verdict else '.'))
     else:
-        lines.append('3. 정답 라벨이 없는 달이라 등급 점검은 하지 않았습니다(다음 달 퇴사 결과로 점검).')
+        lines.append('3. 퇴사라벨을 끈 설정이라(기준일 뒤 기록을 쓰지 않음) 등급 점검은 하지 않았습니다(다음 달 퇴사 결과로 점검).' if lab_off else '3. 정답 라벨이 없는 달이라 등급 점검은 하지 않았습니다(다음 달 퇴사 결과로 점검).')
     lines += ['', f'> ※ {SCORE_NOTE}']
     lines += ['', '## 조직별 조치 방향', '', '| 대상 조직 | 할 일 | 언제까지 |', '|---|---|---|']
     for r in (hi_teams + mid_teams)[:5]:

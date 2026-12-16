@@ -118,6 +118,22 @@ def load_result(path, asof=None):
             if not r or (isinstance(r[0], str) and r[0].startswith('[')): break
             r = (list(r) + [''] * 6)[:6]
             if r[0] != '방식' and re.fullmatch(r'[\d.]+', str(r[1]).strip()): cmp_rows.append(r[:5])
+    # 검증 근거(배지 '검증 통과'를 누르면 보이는 창) — 결과 엑셀 '검증' · '기준' 시트 값 그대로, 다시 계산하지 않는다
+    vf = {'meta': {}, 'title': '', 'rows': [], 'rule': '', 'time': [], 'limit': ''}
+    sec_ = ''
+    for r in X.get('검증', []):
+        if not r: continue
+        h = str(r[0]); v = r[1] if len(r) > 1 else ''
+        if h.startswith('['): sec_ = h; vf['title'] = h.strip('[]') if '등급별' in h else vf['title']; continue
+        if not sec_:
+            if h != '항목': vf['meta'][h] = v
+        elif '등급별' in sec_:
+            if h in GRADES and len(r) >= 5: vf['rows'].append([h] + list(r[1:5]))
+            elif h == '통과 기준': vf['rule'] = str(v)
+        elif '미래 정보' in sec_ and h != '시트' and len(r) >= 6: vf['time'].append([h, r[3], r[5]])
+        elif '한계' in sec_ and h == '한계': vf['limit'] = str(v)
+    crit = {r[0]: (r[1] if len(r) > 1 else '') for r in X.get('기준', []) if r}
+    vf['eval'] = str(crit.get('평가 방식', '') or ''); vf['ratio'] = str(crit.get('비율 설정', '') or '')
     acts = {}
     for f in glob.glob(os.path.join(d, '공유', '팀장_*.md')):
         L = open(f, encoding='utf-8').read().splitlines()
@@ -135,7 +151,7 @@ def load_result(path, asof=None):
     return {
         'dir': d, 'base': base, 'file': os.path.basename(path), 'asof': asof, 'target': target, 'st': st,
         'emp': emp, 'org': org, 'gcol': gcol, 'acol': acol, 'ccol': ccol, 'cmp': cmp_rows, 'acts': acts, 'vals': vals,
-        'switch': json.load(open(sw, encoding='utf-8')) if os.path.exists(sw) else None,
+        'vf': vf, 'switch': json.load(open(sw, encoding='utf-8')) if os.path.exists(sw) else None,
         'report': report if os.path.exists(os.path.join(d, report)) else None,
     }
 
@@ -158,6 +174,12 @@ def _ref(st):
     return [[k.strip(), float(v)] for k, v in re.findall(r'([^·()]+?)\s*\(([+-][\d.]+)\)', str(st.get('참고 지표(기준 밖 강한 신호)', '')))]
 
 
+def _vf(v, hr):
+    """검증 근거. 공유용에는 등급별 인원 · 퇴사 수를 넣지 않고 비율 · 배수만 둔다."""
+    rows = [[g, n, k, rt, x] if hr else [g, '', '', rt, x] for g, n, k, rt, x in v['rows']]
+    return {**v, 'rows': rows, 'time': v['time'] if hr else [], 'hr': hr}
+
+
 def build(R, hr, origin=None):
     """화면 하나(HR용 또는 공유용)에 넣을 데이터. 공유용에는 개인 행이 없다."""
     st = R['st']; g, a, c = R['gcol'], R['acol'], R['ccol']
@@ -168,6 +190,7 @@ def build(R, hr, origin=None):
         'ok': str(st.get('상태', '')).startswith('✅'), 'fail': str(st.get('못 넘은 기준', '') or ''),
         'file': R['file'], 'src': origin is not None, 'n': len(R['emp']), 'teams': len(R['org']),
         'report': R['report'] if hr else None, 'small': SMALL, 'axes': list(RULES),
+        'nolabel': '라벨 없음' in str(st.get('상태', '')), 'vf': _vf(R['vf'], hr),
     }
     org = []
     for o in R['org']:

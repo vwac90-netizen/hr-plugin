@@ -1,8 +1,8 @@
 # make_dashboard 기획서 — HR 리스크 대시보드
 
 - 작성: 2026-12-07
-- 근거: `md/prompt/prompt9.md`(Q1 · Q2 답 · 시안 요청 · 보완), 시안 `make_dashboard/시안/`(A · B · C), `WORKLOG.md` 2026-12-07 수정 요청
-- 쓰임: 다음 단계 `md/prompt/prompt10.md`에서 이 기획서대로 skill-creator를 써서 스킬을 구현한다.
+- 근거: `md/prompt/1차/prompt9.md`(Q1 · Q2 답 · 시안 요청 · 보완), 시안 `make_dashboard/시안/`(A · B · C), `WORKLOG.md` 2026-12-07 수정 요청
+- 쓰임: 다음 단계 `md/prompt/1차/prompt10.md`에서 이 기획서대로 skill-creator를 써서 스킬을 구현한다.
 - 이 기획서는 흩어져 있던 결정을 한곳에 모은 것이다. 표마다 '근거' 칸에 그 결정을 어디서 정했는지 적었다. 아직 정하지 않은 것은 0장 '정할 것'에 추천안과 함께 두었다.
 
 ---

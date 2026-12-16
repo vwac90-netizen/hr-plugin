@@ -5,6 +5,10 @@
 !/README.md
 !/hr-risk/
 !/make_dashboard/
+!/monthly-report/
+!/agents/
+!/hooks/
+!/scripts/
 
 # 열어 둔 곳 안에서도 막을 것
 **/.omc/
