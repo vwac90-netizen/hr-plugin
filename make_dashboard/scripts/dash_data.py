@@ -191,6 +191,8 @@ def build(R, hr, origin=None):
         'file': R['file'], 'src': origin is not None, 'n': len(R['emp']), 'teams': len(R['org']),
         'report': R['report'] if hr else None, 'small': SMALL, 'axes': list(RULES),
         'nolabel': '라벨 없음' in str(st.get('상태', '')), 'vf': _vf(R['vf'], hr),
+        # 지금 등급 방식의 AUC — 검증 라벨 옆 숫자(공유용에도). '검증' 시트 [방식 비교] 값 그대로
+        'auc': next((r[1] for r in R['cmp'] if str(st.get('등급 방식', '')).strip() and str(r[0]).strip().startswith(str(st.get('등급 방식', '')).strip())), None),
     }
     org = []
     for o in R['org']:

@@ -10,6 +10,8 @@ SCORE_NOTE = "점수와 등급은 퇴사 확률이 아니라 HR이 먼저 확인
 RETAIN_NOTE = '꼭 붙잡아야 할 사람(핵심 인재 · 유지 우선순위)은 HR이 따로 정합니다. 위험 점수에 섞지 않았습니다.'
 USE_NOTE = '지원 조치(면담 · 보상 · 업무 조정)를 위한 자료입니다. 평가 · 징계 근거로 쓰지 않습니다.'
 TITLE = 'HR 리스크 대시보드'
+SMALL_TEAM = 10  # 이보다 작은 팀에 '소규모' 표시 — 1명이 상 비율을 10%p 넘게 움직인다(2026-12-18 강사 피드백 4, 기준 10명은 검토자가 정한 값)
+TOP_N = 10  # 먼저 확인할 직원 표에 처음 보이는 인원(나머지는 펼치기)
 
 ICON = {  # 인라인 SVG 아이콘 — 버튼에만 쓴다
     'status': '<path d="M5 12l4 4 10-10"/>', 'warn': '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
@@ -66,7 +68,7 @@ main{padding:20px 28px 60px;max-width:1120px;min-width:0}section{background:var(
 .kpi b{display:block;font-size:28px;line-height:1.2}.k-hi b{color:var(--hi)}.k-mid b{color:var(--mid)}.kpi .off{opacity:.35}
 .chart{width:100%;max-width:680px;display:block}.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .search{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:4px;padding:0 8px;height:30px;background:#fff;margin-left:auto}.search input{border:0;outline:0;width:180px}
-.tbl{max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:4px}.nw{white-space:nowrap}td.act{color:var(--sub);font-size:12px;max-width:300px}
+.tbl{max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:4px}.tbl.all{max-height:none}.more{margin-top:8px}td.ref,th.ref{color:#8a939e}.vnum{font-size:12px;color:var(--sub);white-space:nowrap}.vnum b{color:var(--ink);font-variant-numeric:tabular-nums}.chip.sm{background:#fff;color:var(--sub);border:1px solid var(--line);font-weight:400;margin-left:4px}.nw{white-space:nowrap}td.act{color:var(--sub);font-size:12px;max-width:300px}
 .memo{position:relative;width:28px;height:28px;border:1px solid var(--line);border-radius:4px;background:#fff;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;margin-left:4px}
 .mg{width:24px;height:24px;border:1px solid var(--line);border-radius:4px;background:#fff;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;margin-left:4px;padding:0}.mg:hover{border-color:var(--ink)}
 .memo.has::after{content:'';position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:var(--ink);border:2px solid #fff}
@@ -125,7 +127,9 @@ function agg(){const a={n:0,u:0,c:{상:0,중:0,하:0},h:{상:Array(8).fill(0),�
 // 미분류(빈 등급) 읽는 법 — 빈 등급이 1명 이상일 때만 미분류를 보인다. 등급이 매겨진 인원이 0명이면 비율을 0%로 두지 않고 '–'와 아래 문구를 적는다(0%만 보이면 위험이 없다고 읽히기 때문).
 const NOG='등급이 매겨진 인원이 없다',gd=x=>G.reduce((s,g)=>s+x.c[g],0),nogH=k=>`<p class="empty">미분류 ${k}명 — ${NOG}. 0%가 아니라 판단할 수 없음입니다.</p>`;
 const inc=k=>k>0?` · 미분류 ${k}명 포함`:'';
-const few=n=>!HR&&n>0&&n<SMALL;const FEW=`<p class="empty">선택한 범위가 ${SMALL}명 미만이라 가렸습니다(공유용 규칙).</p>`;
+const few=n=>!HR&&n>0&&n<SMALL;
+// 소규모 팀 — 인원이 SMALLT명 미만이면 1명 차이로 상 비율이 10%p 넘게 움직인다. 표시만 하고 조직 등급(hr-risk 값)은 바꾸지 않는다.
+const SMALLT=D.meta.smallt,isSm=o=>!o.small&&o.n<SMALLT,SMH=`<span class="chip sm" title="${SMALLT}명 미만 팀 — 1명 차이로 비율이 10%p 넘게 움직입니다">소규모</span>`;const FEW=`<p class="empty">선택한 범위가 ${SMALL}명 미만이라 가렸습니다(공유용 규칙).</p>`;
 // ---- 그림 도구 ----
 const T=(x,y,t,a='start',c='#5b6573',s=12,b=0)=>`<text x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" text-anchor="${a}" font-size="${s}" fill="${c}" stroke="#fff" stroke-width="3" paint-order="stroke"${b?' font-weight="700"':''}>${esc(t)}</text>`;
 const svg=(w,h,lab,inner)=>`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(lab)}">${inner}</svg>`;
@@ -182,8 +186,8 @@ function cDiv(){const tot=totalRate(),m=byKey(u=>u.d),rows=Object.entries(m).map
 function cTeam(){const tot=totalRate(),m=byKey(u=>u.t),og={};D.org.forEach(o=>og[o.d+'/'+o.t]=o);const rows=[];
  D.org.filter(inD).forEach(o=>{if(o.small){rows.push([o.t,null,'',`${SMALL}명 미만 · 가림`,'',-1]);return}const x=m[o.t];if(!x)return;
   const k=x.n-gd(x);if(!gd(x)){rows.push([o.t,null,'',`– · ${NOG} (미분류 ${k}명)`,'',-.5]);return}
-  rows.push([o.t,x.h/x.n,GC[o.og]||'#8a939e',`${pct(x.h/x.n)} · ${x.h}/${x.n}명${inc(k)}`,`${o.d} ${o.t} 상 ${x.h}명 / ${x.n}명${inc(k)} · 조직 등급 ${o.og}`,x.h/x.n])});
- rows.sort((p,q)=>q[5]-p[5]);const note=`막대 색 = 조직 등급. 점선 = 회사 전체 ${totTxt(tot)}.`+(HR?'':` ${SMALL}명 미만 팀은 비율을 가립니다.`)+' 등급 필터는 적용되지 않습니다.',L=lg([['조직 상',GC['상']],['중',GC['중']],['하',GC['하']]]);
+  rows.push([o.t,x.h/x.n,GC[o.og]||'#8a939e',`${pct(x.h/x.n)} · ${x.h}/${x.n}명${inc(k)}${isSm(o)?' · 소규모':''}`,`${o.d} ${o.t} 상 ${x.h}명 / ${x.n}명${inc(k)} · 조직 등급 ${o.og}${isSm(o)?` · 소규모(${SMALLT}명 미만)`:''}`,x.h/x.n])});
+ rows.sort((p,q)=>q[5]-p[5]);const note=`막대 색 = 조직 등급. 점선 = 회사 전체 ${totTxt(tot)}. 소규모 = ${SMALLT}명 미만 팀 — 1명 차이로 비율이 10%p 넘게 움직이니 비율만으로 비교하지 않습니다(조직 등급은 그대로).`+(HR?'':` ${SMALL}명 미만 팀은 비율을 가립니다.`)+' 등급 필터는 적용되지 않습니다.',L=lg([['조직 상',GC['상']],['중',GC['중']],['하',GC['하']]]);
  if(!rows.length)return card('c-team','팀별 상 비율',note,'<p class="empty">선택한 범위에 팀이 없습니다.</p>',L);
  const vs=rows.filter(r=>r[1]!=null).map(r=>r[1]),mx=Math.max(.3,(vs.length?Math.max(...vs):0)+.05),[H,o]=rateRows(rows,440,104,mx,tot,24);
  card('c-team','팀별 상 비율',note,svg(440,H,'팀별 상 비율',o),L)}
@@ -216,9 +220,9 @@ const MEMO_KEY='hrdash-memo';let MEMO={};if(HR){try{MEMO=JSON.parse(localStorage
 const mk=k=>D.meta.asof+'/'+k;const mbtn=(k,lab)=>HR?`<button class="memo${MEMO[mk(k)]?' has':''}" data-memo="${esc(k)}" data-lab="${esc(lab)}" aria-label="${esc(lab)} 메모">${ICON('memo')}</button>`:'';
 function rOrg(){const rows=D.org.filter(inD);$('orgn').textContent=rows.length+'개 팀';
  $('orgt').innerHTML='<tr><th>본부</th><th>팀</th><th class="n">인원</th><th class="n">상</th><th class="n">중</th><th class="n">하</th><th class="n">상 비율</th><th>조직 등급</th><th>조치 방향</th>'+(HR?'<th>메모</th>':'')+'</tr>'+rows.map(o=>{
-  const cells=o.small?`<td class="n" colspan="3"><span class="chip g-na">${SMALL}명 미만</span></td>`:G.map(g=>`<td class="n">${o.c[g]}</td>`).join(''),k=o.small?0:o.n-gd(o),rate=o.small?'–':!gd(o)?`– <span class="na">${NOG}</span>`:pct(o.c['상']/o.n)+(k>0?` <span class="na">미분류 ${k}명 포함</span>`:'');
+  const cells=o.small?`<td class="n" colspan="3"><span class="chip g-na">${SMALL}명 미만</span></td>`:G.map(g=>`<td class="n">${o.c[g]}</td>`).join(''),k=o.small?0:o.n-gd(o),rate=o.small?'–':!gd(o)?`– <span class="na">${NOG}</span>`:pct(o.c['상']/o.n)+(k>0?` <span class="na">미분류 ${k}명 포함</span>`:'')+(isSm(o)?SMH:'');
   return `<tr><td class="nw">${esc(o.d)}${zb('d:'+o.d,o.d)}</td><td class="nw">${esc(o.t)}${o.small?'':zb('t:'+o.d+'/'+o.t,o.t)}</td><td class="n">${o.n}</td>${cells}<td class="n">${rate}</td><td><span class="chip g-${{상:'hi',중:'mid',하:'lo'}[o.og]||'na'}">${esc(o.og)}</span></td><td class="act">${esc(o.act)}</td>${HR?`<td>${mbtn('팀/'+o.d+'/'+o.t,o.t)}</td>`:''}</tr>`}).join('');
- $('orgc').innerHTML=rows.map(o=>`<div class="ocard"><div class="oc-h"><b>${esc(o.t)}</b>${o.small?'':zb('t:'+o.d+'/'+o.t,o.t)}<span class="sub">${esc(o.d)} · ${o.n}명</span>${HR?mbtn('팀/'+o.d+'/'+o.t,o.t):''}<span class="chip g-${{상:'hi',중:'mid',하:'lo'}[o.og]||'na'}">${esc(o.og)}</span></div><div class="num">${o.small?`<span class="chip g-na">${SMALL}명 미만</span>`:G.map(g=>`${g} <b>${o.c[g]}</b>`).join(' · ')}</div><div class="sub">${esc(o.act)}</div></div>`).join('')}
+ $('orgc').innerHTML=rows.map(o=>`<div class="ocard"><div class="oc-h"><b>${esc(o.t)}</b>${o.small?'':zb('t:'+o.d+'/'+o.t,o.t)}<span class="sub">${esc(o.d)} · ${o.n}명</span>${HR?mbtn('팀/'+o.d+'/'+o.t,o.t):''}<span class="chip g-${{상:'hi',중:'mid',하:'lo'}[o.og]||'na'}">${esc(o.og)}</span></div><div class="num">${o.small?`<span class="chip g-na">${SMALL}명 미만</span>`:G.map(g=>`${g} <b>${o.c[g]}</b>`).join(' · ')+(isSm(o)?SMH:'')}</div><div class="sub">${esc(o.act)}</div></div>`).join('')}
 function hept(sets){const A=D.hx.axes,P=(i,v)=>{const a=-Math.PI/2+2*Math.PI*i/A.length;return[(92*v/5*Math.cos(a)),(92*v/5*Math.sin(a))]},pg=v=>v.map((x,i)=>P(i,x).map(n=>n.toFixed(1)).join(',')).join(' ');
  let o='';[5,3].forEach(l=>o+=`<polygon points="${pg(Array(A.length).fill(l))}" fill="none" stroke="${l===3?'#9aa3ad':'#dde1e6'}"${l===3?' stroke-dasharray="3 3"':''}/>`);
   const miss=new Set();sets.forEach(([v])=>v.forEach((x,i)=>{if(x==null)miss.add(i)}));
@@ -280,11 +284,16 @@ document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.clos
   `</table></div><p class="sub">점수표: md/평가 주요 근거 점수기준표.md (검토용) — 0~5점, 3점 = A 방식에서 해당이 시작되는 구간. `+
   (u.x?'결과 엑셀의 근거 값(기준 7개)으로 셈. 빈칸(설문 미응답 · 평가 없음 등)은 점수를 매기지 않고 자료 없음으로 둡니다(0점 아님). 합계는 자료가 있는 기준만 더합니다. 근거 점수는 면담 때 볼 참고이고 등급(점수 A)과 따로입니다.'
       :`주요 근거(최대 3개)에 나온 기준만 점수가 있고, 나머지는 '없음'으로 둡니다. ${got.length?'이 직원 주요 근거 점수 합 '+tot+'점('+got.length+'개).':''} 7개 모두 보려면 최신 hr-risk로 결과를 다시 만드세요(근거 값 시트).`)+`</p>`;$('hxm').showModal()});
-function rEmp(){if(!HR)return;const q=($('q').value||'').trim(),rows=D.units.filter(u=>inS(u)&&gOn(u.g)&&(!q||(u.d+' '+u.t+' '+u.w.map(x=>x.join(' ')).join(' ')).includes(q)));$('shown').textContent=rows.length;
- const g2=g=>`<span class="chip g-${{상:'hi',중:'mid',하:'lo'}[g]||'na'}">${g||'미분류'}</span>`;
- $('empt').innerHTML='<tr><th>번호</th><th>팀</th><th>직급</th><th>등급</th><th class="n">점수 A</th><th class="n">점수 C</th><th>주요 근거</th><th>조치 방향</th><th>메모</th></tr>'+rows.map(u=>
-  `<tr><td class="nw">${esc(u.id)}${pz(u)}</td><td class="nw">${esc(u.t)}<div class="sub">${esc(u.d)}</div></td><td class="nw">${esc(u.lv)}</td><td>${g2(u.g)}${u.st&&u.st!=='재직'?' <span class="chip g-na">'+esc(u.st)+'</span>':''}</td><td class="n">${u.a??NAH}</td><td class="n">${esc(u.c)}</td><td>${whyH(u.w)}</td><td class="act">${esc(u.act)}</td><td>${mbtn(u.id,u.id)}</td></tr>`).join('');
- $('empc').innerHTML=rows.map(u=>`<details class="ecard"><summary>${g2(u.g)}<b>${esc(u.id)}</b>${pz(u)}${mbtn(u.id,u.id)}<span class="sub">${esc(u.t)} · ${esc(u.lv)}</span><span class="sc num">A ${u.a??'–'}</span>${ICON('down')}</summary><div class="sub">근거</div>${whyH(u.w)}<p><span class="sub">조치</span> ${esc(u.act)}</p></details>`).join('')}
+// 먼저 확인할 직원 — 점수 A(지금 등급 방식) 높은 순으로 위 10명만 먼저 보이고, 나머지는 [펼치기]로 연다(상자 안 스크롤 없음).
+// 점수 C는 검증 결과에 따라 '참고 · 검증 미통과' 라벨 · % 단위 · 회색으로 둔다. 확인 순서는 점수 A로만 정한다.
+const TOPN=10;let EXP=false;
+function rEmp(){if(!HR)return;const q=($('q').value||'').trim(),rows=D.units.filter(u=>inS(u)&&gOn(u.g)&&(!q||(u.d+' '+u.t+' '+u.w.map(x=>x.join(' ')).join(' ')).includes(q))).sort((x,y)=>(y.a??-1)-(x.a??-1));
+ const vis=EXP?rows:rows.slice(0,TOPN),rest=rows.length-vis.length;$('shown').textContent=rows.length;$('vis').textContent=vis.length;
+ const g2=g=>`<span class="chip g-${{상:'hi',중:'mid',하:'lo'}[g]||'na'}">${g||'미분류'}</span>`,CR=D.meta.cref,cv=c=>c==null||String(c).trim()===''?NAH:esc(c)+'%';
+ $('empt').innerHTML=`<tr><th>번호</th><th>팀</th><th>직급</th><th>등급</th><th class="n">점수 A</th><th class="n${CR.ok?'':' ref'}">점수 C${CR.ok?'':' <span class="chip g-na">참고 · 검증 미통과</span>'}</th><th>주요 근거</th><th>조치 방향</th><th>메모</th></tr>`+vis.map(u=>
+  `<tr><td class="nw">${esc(u.id)}${pz(u)}</td><td class="nw">${esc(u.t)}<div class="sub">${esc(u.d)}</div></td><td class="nw">${esc(u.lv)}</td><td>${g2(u.g)}${u.st&&u.st!=='재직'?' <span class="chip g-na">'+esc(u.st)+'</span>':''}</td><td class="n">${u.a??NAH}</td><td class="n${CR.ok?'':' ref'}">${cv(u.c)}</td><td>${whyH(u.w)}</td><td class="act">${esc(u.act)}</td><td>${mbtn(u.id,u.id)}</td></tr>`).join('');
+ const mb=$('emp-more');mb.hidden=rows.length<=TOPN;mb.setAttribute('aria-expanded',EXP);mb.innerHTML=EXP?`${ICON('up')} 위 ${TOPN}명만 보기`:`${ICON('down')} 나머지 ${rest}명 펼치기`;
+ $('empc').innerHTML=vis.map(u=>`<details class="ecard"><summary>${g2(u.g)}<b>${esc(u.id)}</b>${pz(u)}${mbtn(u.id,u.id)}<span class="sub">${esc(u.t)} · ${esc(u.lv)}</span><span class="sc num">A ${u.a??'–'}</span>${ICON('down')}</summary><div class="sub">근거</div>${whyH(u.w)}<p><span class="sub">조치</span> ${esc(u.act)}</p></details>`).join('')}
 // ---- 필터 줄 ----
 function rFilter(){const ds=$('f-d'),ts=$('f-t');ds.innerHTML='<option value="">전체 본부</option>'+DIVS.map(d=>`<option${d===F.d?' selected':''}>${esc(d)}</option>`).join('');
  ts.innerHTML='<option value="">전체 팀</option>'+TEAMS.filter(x=>!F.d||x.d===F.d).map(x=>`<option${x.t===F.t?' selected':''}>${esc(x.t)}</option>`).join('');
@@ -297,7 +306,7 @@ $('f-d').onchange=e=>{F.d=e.target.value;F.t='';render()};$('f-t').onchange=e=>{
 if(HR)$('f-l').onchange=e=>{F.l=e.target.value;render()};
 document.querySelectorAll('[data-fg]').forEach(b=>b.onclick=()=>{const g=b.dataset.fg;let s=gOn(g)?F.g.replace(g,''):F.g+g;s=G.filter(x=>s.includes(x)).join('');if(!s)return;F.g=s;render()});
 $('fclear').onclick=()=>{F={d:'',t:'',g:'상중하',l:''};render()};addEventListener('hashchange',()=>{F=readF();render()});
-if(HR)$('q').oninput=rEmp;
+if(HR){$('q').oninput=rEmp;$('emp-more').onclick=()=>{EXP=!EXP;rEmp();if(!EXP)$('s-emp').scrollIntoView()}}
 // ---- HR 메모 (이 브라우저에만) ----
 if(HR){const dlg=$('memo'),ta=$('memo-t');let cur=null;
  const saveM=()=>{try{localStorage.setItem(MEMO_KEY,JSON.stringify(MEMO))}catch(_){alert('이 브라우저에 저장하지 못했습니다.')}};
@@ -427,14 +436,32 @@ def _verify(d):
             f'<div class="dlg-b">{body}</div><div class="dlg-f"><button class="btn" data-close>닫기</button></div></dialog>')
 
 
+def _vnum(m):
+    """검증 라벨 옆 숫자 3개 — 상 · 하 실제 퇴사 비율(결과 엑셀 '검증' 시트) · 지금 방식 AUC. 다시 계산하지 않는다."""
+    if m['nolabel']: return ''
+    rt = {r[0]: _num(r[3]) for r in m['vf']['rows']}
+    it = [f'{g} 실제 퇴사 <b>{rt[g] * 100:.1f}%</b>' for g in ('상', '하') if rt.get(g) is not None]
+    if _num(m.get('auc')) is not None: it.append(f'AUC <b>{_num(m["auc"]):.3f}</b>')
+    return f' <span class="vnum">{" · ".join(it)}</span>' if it else ''
+
+
+def _cref(d):
+    """점수 C(통계 모델)의 검증 통과 여부 — 결과 엑셀 '검증' 시트 [방식 비교]의 C 줄 그대로. 줄이 없으면 미통과로 본다(참고 표시)."""
+    r = next((r for r in d.get('cmp') or [] if str(r[0]).strip().startswith('C')), None)
+    return {'ok': bool(r) and '미통과' not in str(r[4]) and '통과' in str(r[4]), 'auc': r[1] if r else '–'}
+
+
 def render(d):
     m, hr = d['meta'], d['meta']['hr']
     kind = 'HR 담당자 전용' if hr else '공유용 · 부서 요약'
     cls, lab = ('na', '검증 생략') if m['nolabel'] else (('ok', '검증 통과') if m['ok'] else ('warn', '검증 미통과'))
     st = (f'<button class="st {cls}" data-open-vf aria-haspopup="dialog" title="무엇을 검증했는지 숫자로 보기">{ic("status" if cls == "ok" else "warn", 14)}{lab}<span class="vfm">근거 보기</span></button>'
-          + (f' <span class="sub">{e(m["fail"])}</span>' if m['fail'] else ''))
-    tabs = [('s-dash', 'grid', '대시보드'), ('s-kpi', 'people', '인원'), ('s-div', 'chart', '본부'), ('s-org', 'org', '조직'), ('s-why', 'hepta', '평가점수 그래프')] + ([('s-emp', 'list', '직원')] if hr else [])
-    nav = ''.join(f'<button class="nav" data-go="{i}">{ic(n)}{t}</button>' for i, n, t in tabs)
+          + _vnum(m) + (f' <span class="sub">{e(m["fail"])}</span>' if m['fail'] else ''))
+    m['smallt'] = SMALL_TEAM; m['cref'] = _cref(d)
+    # 결론 먼저, 근거 나중 — 인원 요약 → 먼저 확인할 직원 → 그림 → 본부 → 조직 → 근거 점수 → 설정(메뉴도 같은 순서)
+    tabs = [('s-kpi', 'people', '인원', '인원')] + ([('s-emp', 'list', '먼저 확인할 직원', '직원')] if hr else []) + [
+        ('s-dash', 'grid', '대시보드', '그림'), ('s-div', 'chart', '본부', '본부'), ('s-org', 'org', '조직', '조직'), ('s-why', 'hepta', '근거 점수', '근거 점수')]
+    nav = ''.join(f'<button class="nav" data-go="{i}">{ic(n)}{t}</button>' for i, n, t, _ in tabs)
     acts = ''
     if hr:
         if m['report']: acts += f'<button class="btn" data-open="{e(m["report"])}">{ic("doc", 16)}보고서 열기</button>'
@@ -453,20 +480,25 @@ def render(d):
             f'<div class="mtop"><b>{TITLE} <span class="sub">{"HR용" if hr else "공유용"}</span></b><span style="display:flex;gap:6px;align-items:center">{st.split(" <span class=")[0]}<button class="btn icon" data-go="s-set" aria-label="설정">{ic("gear")}</button></span></div>'
             f'<div class="top"><div><h1>{TITLE} {chip("HR 전용" if hr else "공유용", "na")}</h1><span class="sub">기준일 {e(m["asof"])} · 예측 대상 {e(m["target"])} · 등급 방식 {e(m["method"])}</span></div><div class="hstat">{st}</div></div>'
             + flt
-            + sec('s-dash', '대시보드', '막대에 마우스를 올리면 값', '<div class="dash">' + ''.join(f'<div class="dcard" id="{i}"></div>' for i in ('c-score', 'c-axes', 'c-drv', 'c-div', 'c-team', 'c-ref', 'c-trend')) + '</div>')
-            + sec('s-kpi', '등급 인원', '고른 범위의 상 · 중 · 하', '<div class="kpi" id="kpi"></div>')
-            + sec('s-div', '본부별 등급 인원', f'{chip("상")} {chip("중")} {chip("하")}', '<div id="divbars"></div>')
-            + sec('s-org', '조직', '<span id="orgn"></span>' + (f' · {m["small"]}명 미만 팀은 인원 가림' if not hr else ''), '<div class="tbl"><table id="orgt"></table></div><div class="ocards" id="orgc"></div>')
-            + sec('s-why', '평가점수 그래프', '기준 7개 × 0~5점(합 35점) · 골라서 겹쳐 보기 최대 6개 ' + chip('검토용', 'line'), '<div class="hxw" id="hxw"></div>'))
+            + sec('s-kpi', '등급 인원', '고른 범위의 상 · 중 · 하', '<div class="kpi" id="kpi"></div>'))
     if hr:
-        body += sec('s-emp', '직원', 'HR 담당자 전용 · 공유 금지 · <b id="shown" class="num"></b>명 표시',
+        cr = m['cref']
+        cnote = (f' 점수 C는 통계 모델(방식 C)의 값(0~100%)입니다. 검증을 통과하지 못해(AUC {e(cr["auc"])}) 회색 참고로만 두고, 퇴사 확률로 읽지 않습니다.' if not cr['ok']
+                 else ' 점수 C는 통계 모델(방식 C)의 값(0~100%)이며 참고용입니다.')
+        body += sec('s-emp', '먼저 확인할 직원', f'HR 담당자 전용 · 공유 금지 · 점수 {e(m["method"] or "A")} 높은 순 · <b id="shown" class="num"></b>명 중 <b id="vis" class="num"></b>명 표시',
                     f'<div class="tools"><label class="search">{ic("search", 16)}<input id="q" placeholder="팀 · 근거 찾기" aria-label="팀 또는 근거로 찾기"></label></div>'
-                    '<div class="tbl"><table id="empt"></table></div><div class="ecards" id="empc"></div><p class="sub">번호는 이번 달 실행에서 매긴 번호입니다. 사번 · 이름은 이 파일에 없습니다. 등급 거르기는 위 공통 필터를 씁니다.</p>')
+                    '<div class="tbl all"><table id="empt"></table></div><div class="ecards" id="empc"></div>'
+                    f'<button class="btn more" id="emp-more" aria-controls="empt" hidden></button>'
+                    f'<p class="sub">확인 순서는 지금 등급 방식의 점수({e(m["method"] or "A")})로만 정합니다. 처음에는 위 {TOP_N}명만 보이고, 나머지는 [펼치기]로 엽니다.{cnote} 번호는 이번 달 실행에서 매긴 번호입니다. 사번 · 이름은 이 파일에 없습니다. 등급 거르기는 위 공통 필터를 씁니다.</p>')
+    body += (sec('s-dash', '대시보드', '막대에 마우스를 올리면 값', '<div class="dash">' + ''.join(f'<div class="dcard" id="{i}"></div>' for i in ('c-score', 'c-axes', 'c-drv', 'c-div', 'c-team', 'c-ref', 'c-trend')) + '</div>')
+             + sec('s-div', '본부별 등급 인원', f'{chip("상")} {chip("중")} {chip("하")}', '<div id="divbars"></div>')
+             + sec('s-org', '조직', '<span id="orgn"></span>' + f' · 소규모 = {SMALL_TEAM}명 미만 팀(1명이 상 비율을 10%p 넘게 움직임 · 조직 등급은 hr-risk 값 그대로)' + (f' · {m["small"]}명 미만 팀은 인원 가림' if not hr else ''), '<div class="tbl"><table id="orgt"></table></div><div class="ocards" id="orgc"></div>')
+             + sec('s-why', '근거 점수', '기준 7개 × 0~5점(합 35점) · 골라서 겹쳐 보기 최대 6개 ' + chip('검토용', 'line'), '<div class="hxw" id="hxw"></div>'))
     body += (f'<section id="s-set">{_settings(d)}</section>'
              f'<section class="rules"><p>※ {e(SCORE_NOTE)}</p><p>{e(RETAIN_NOTE)}</p><p>{e(USE_NOTE)}</p></section></main></div>'
              f'<button class="btn icon totop" data-go="top" aria-label="맨 위로">{ic("up")}</button>'
-             f'<nav class="mnav" style="--n:{len(tabs)}">' + ''.join(f'<button data-go="{i}">{ic(n, 20)}{t}</button>' for i, n, t in tabs) + '</nav><div id="tip" role="tooltip"></div>'
-             + f'<template id="ic-memo">{ic("memo", 14)}</template><template id="ic-down">{ic("down", 16)}</template><template id="ic-zoom">{ic("zoom", 14)}</template>'
+             f'<nav class="mnav" style="--n:{len(tabs)}">' + ''.join(f'<button data-go="{i}">{ic(n, 20)}{t}</button>' for i, n, _, t in tabs) + '</nav><div id="tip" role="tooltip"></div>'
+             + f'<template id="ic-memo">{ic("memo", 14)}</template><template id="ic-down">{ic("down", 16)}</template><template id="ic-up">{ic("up", 16)}</template><template id="ic-zoom">{ic("zoom", 14)}</template>'
              + f'{_verify(d)}<dialog id="hxm" aria-labelledby="hxm-h"><div class="dlg-h"><h3 id="hxm-h">근거 점수</h3><button class="btn icon" data-close aria-label="닫기">{ic("close")}</button></div><div class="dlg-b" id="hxm-b"></div></dialog>')
     if hr:
         body += _switch(d)
